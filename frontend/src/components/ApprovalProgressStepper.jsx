@@ -20,7 +20,10 @@ const NODE_ICON = { done: Check, current: Hourglass, rejected: X, returned: Rota
 const STOP_STATES = ['rejected', 'returned', 'cancelled'];
 
 // Ringkasan keseluruhan dari daftar tahap: warna chip, teks utama, dan teks tahap.
-function summarizeSteps(steps) {
+function summarizeSteps(steps, overallStatus) {
+  if (['CANCELLED', 'DIBATALKAN'].includes(String(overallStatus || '').toUpperCase())) {
+    return { tone: 'muted', Icon: Ban, label: 'Batal Cuti', progress: 'Proses persetujuan dihentikan' };
+  }
   const total = steps.length;
   const stopIndex = steps.findIndex((step) => STOP_STATES.includes(step.state));
   if (stopIndex >= 0) {
@@ -28,7 +31,7 @@ function summarizeSteps(steps) {
     const progress = `Berhenti di tahap ${stopIndex + 1} dari ${total}`;
     if (stop.state === 'rejected') return { tone: 'danger', Icon: CircleX, label: `Ditolak oleh ${stop.label}`, progress };
     if (stop.state === 'returned') return { tone: 'info', Icon: RotateCcw, label: `Dikembalikan oleh ${stop.label}`, progress };
-    return { tone: 'muted', Icon: Ban, label: 'Dibatalkan', progress };
+    return { tone: 'muted', Icon: Ban, label: 'Batal Cuti', progress: 'Proses persetujuan dihentikan' };
   }
   const currentIndex = steps.findIndex((step) => step.state === 'current');
   if (currentIndex >= 0) {
@@ -48,8 +51,8 @@ function summarizeSteps(steps) {
   };
 }
 
-export default function ApprovalProgressStepper({ steps }) {
-  const summary = useMemo(() => summarizeSteps(steps), [steps]);
+export default function ApprovalProgressStepper({ steps = [], overallStatus }) {
+  const summary = useMemo(() => summarizeSteps(steps, overallStatus), [steps, overallStatus]);
   if (!steps || steps.length === 0) return null;
   const SummaryIcon = summary.Icon;
 

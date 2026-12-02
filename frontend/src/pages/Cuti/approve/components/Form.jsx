@@ -1,3 +1,5 @@
+import { fullyCancelledLeaveLabel } from '../../../../utils/leaveCancellation';
+import LeaveCancellationSummary, { LeaveCancellationStatus } from '../../../../components/LeaveCancellationSummary';
 // src/pages/Cuti/approve/components/Form.jsx
 //
 // Popup "Informasi Detail Berkas Cuti" (read-only) + mode edit untuk berkas yang
@@ -23,7 +25,7 @@ import './Form.css';
 
 // Lencana "Status Sekarang": label + warna (sama dengan .pgj-detail-status--*).
 const STATUS_VIEW = {
-  DIBATALKAN: { label: 'Batal Cuti', tone: 'info' },
+  DIBATALKAN: { label: 'Batal Cuti', tone: 'danger' },
   DISETUJUI: { label: 'Disetujui', tone: 'success' },
   DITOLAK: { label: 'Ditolak', tone: 'danger' },
   DIKEMBALIKAN: { label: 'Dikembalikan', tone: 'info' },
@@ -44,7 +46,7 @@ const getLogTone = (badge = '') => {
   return 'neutral';
 };
 
-const FormCuti = ({ data, onClose, onEdit = null, editForm = null, extraAction = null }) => {
+const FormCuti = ({ data, onClose, onEdit = null, editForm = null, extraAction = null, onCancelLeave = null }) => {
   const { closing, close } = useModalExit();
   const [isLogOpen, setIsLogOpen] = useState(false); // [BARU] riwayat log dilipat -> hanya 1 scroll di modal
   const requestClose = () => close(onClose);
@@ -59,7 +61,8 @@ const FormCuti = ({ data, onClose, onEdit = null, editForm = null, extraAction =
 
   if (!data) return null;
   const isEditMode = Boolean(editForm);
-  const status = getStatusView(data.statusBerkas, steps);
+  const status = { ...getStatusView(data.statusBerkas, steps) };
+  if (data.statusBerkas === 'DIBATALKAN') status.label = fullyCancelledLeaveLabel(data);
   const logs = data.riwayatLog || [];
 
   return (
@@ -93,18 +96,20 @@ const FormCuti = ({ data, onClose, onEdit = null, editForm = null, extraAction =
               <div className="form-cuti__grid">
                 <InfoField label="Pemohon" value={data.karyawan?.nama} />
                 <InfoField label="Jenis Permohonan" value={data.jenisCuti} />
-                <InfoField label="Durasi Cuti" value={data.durasi} accent />
+                <InfoField label={data.cancellations?.length ? 'Pengajuan awal' : 'Durasi Cuti'} value={data.cancellations?.length ? data.durasi?.split(' · Batal')[0] : data.durasi} accent />
                 <div className="form-cuti__field">
                   <span className="form-cuti__label">Status Sekarang</span>
                   <span className={`form-cuti__status form-cuti__status--${status.tone}`}>{status.label}</span>
+                  <LeaveCancellationStatus item={data} />
                 </div>
               </div>
 
               {/* [UBAH] Selama detail approver dimuat tampil placeholder, bukan stepper tebakan */}
               {data.isApprovalLoading
                 ? <div className="form-cuti__stepper-loading" role="status">Memuat alur persetujuan...</div>
-                : <ApprovalProgressStepper steps={steps} />}
+                : <ApprovalProgressStepper steps={steps} overallStatus={data.statusBerkas || data.globalStatus} />}
 
+              <LeaveCancellationSummary item={data} />
               <DetailSection label="Alasan Keterangan" value={data.keterangan} />
               <div className="form-cuti__pair">
                 <DetailSection label="Pekerjaan Tertunda" value={data.pekerjaanTertunda} tone="warning" italic />
@@ -145,6 +150,7 @@ const FormCuti = ({ data, onClose, onEdit = null, editForm = null, extraAction =
             </div>
 
             <footer className="form-cuti__footer">
+              {onCancelLeave && <button type="button" className="form-cuti__edit-btn form-cuti__cancel-leave" onClick={onCancelLeave}>Batal Cuti</button>}
               {onEdit && <button type="button" className="form-cuti__edit-btn" onClick={onEdit}>Edit Berkas</button>}
               {extraAction && <button type="button" className="form-cuti__edit-btn" onClick={extraAction.onClick}>{extraAction.label}</button>}
               <button type="button" className="form-cuti__close-btn" onClick={requestClose}>Tutup Detail</button>

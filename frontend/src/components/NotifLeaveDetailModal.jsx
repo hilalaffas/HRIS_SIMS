@@ -16,8 +16,8 @@ import NotifModal from '../pages/Cuti/applycuti/components/NotifModal';
 import { getApprovalDetail, getMyLeaveDetail, mapApproval } from '../services/CutiService';
 import useI18n from '../i18n/useI18n';
 
-const STATUS_BY_TYPE = { approved: 'DISETUJUI', rejected: 'DITOLAK', returned: 'DIKEMBALIKAN' };
-const FINAL_STATUS = ['DISETUJUI', 'DITOLAK', 'DIKEMBALIKAN'];
+const STATUS_BY_TYPE = { 'leave-cancelled': 'DIBATALKAN', approved: 'DISETUJUI', rejected: 'DITOLAK', returned: 'DIKEMBALIKAN' };
+const FINAL_STATUS = ['DIBATALKAN', 'DISETUJUI', 'DITOLAK', 'DIKEMBALIKAN'];
 const SHORT_DATE = { day: 'numeric', month: 'short', year: 'numeric' };
 
 export default function NotifLeaveDetailModal({ target, onClose, onOpenApproval }) {
@@ -44,7 +44,7 @@ export default function NotifLeaveDetailModal({ target, onClose, onOpenApproval 
       keterangan: '-',
       pekerjaanTertunda: '-',
       dicoverOleh: '-',
-      statusBerkas: STATUS_BY_TYPE[target.type] || 'PROSES',
+      statusBerkas: target.type === 'leave-cancelled' && params.partialCancellation ? 'DISETUJUI' : STATUS_BY_TYPE[target.type] || 'PROSES',
       approvalChain: {},
       approvalSteps: [],
       riwayatLog: [],

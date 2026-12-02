@@ -330,6 +330,10 @@ public class SecurityConfig {
                         // approver-nya. Ditaruh SEBELUM catch-all "/api/cuti/**" di bawah
                         // (yang membatasi hanya ADMIN/LEADER/SPV/MANAGER) supaya role
                         // Member/karyawan biasa tidak ikut ke-block 403.
+                        .requestMatchers(HttpMethod.GET, "/api/cuti/*/pending-cancellation").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/cuti/*/approved-cancellation").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/cuti/*/cancel-approved-dates").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/cuti/*/cancel-pending").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/cuti/*/cancel-today").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/cuti/me/approval-updates")

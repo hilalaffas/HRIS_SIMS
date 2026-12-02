@@ -17,17 +17,10 @@ import {
 import { addHoliday, updateHoliday, deleteHoliday } from '../../services/holidayService';
 import { getLeaveBalance } from '../../services/CutiService'; // [BARU]
 import './Dashboard.css';
-import { formatSelectedDayLabel } from '../../utils/dateUtils'; // [BARU] label judul panel "Cuti Tanggal ..."
+import { formatSelectedDayLabel, getTodaySelectedDate } from '../../utils/dateUtils'; // [UBAH] + getTodaySelectedDate (tanggal awal kalender = hari ini)
 
 export default function DashboardHR({ user }) {
-  const [selectedDate, setSelectedDate] = useState({
-    day: 22,
-    month: 5,
-    year: 2026,
-    isCurrentMonth: true,
-    isToday: true,
-    agenda: "Meeting Evaluasi Kuartal II - Jam 10:00"
-  });
+  const [selectedDate, setSelectedDate] = useState(getTodaySelectedDate); // [UBAH] sebelumnya hardcode 22 Jun 2026
 
   // [UBAH] holidaysThisMonth diganti teamLeavesThisMonth -- panel "Hari Libur
   // Bulan Ini" digantikan "Karyawan Cuti Bulan Ini" (highlight libur di

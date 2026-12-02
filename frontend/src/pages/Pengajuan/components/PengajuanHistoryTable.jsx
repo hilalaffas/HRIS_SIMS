@@ -1,10 +1,12 @@
+import LeaveCancellationSummary, { LeaveCancellationStatus } from '../../../components/LeaveCancellationSummary';
+import { getLeaveCancellationSummary, fullyCancelledLeaveLabel } from '../../../utils/leaveCancellation.js';
 import MobileRecords from '../../../components/MobileRecords';
 // src/pages/Pengajuan/components/PengajuanHistoryTable.jsx
 //
 // Tabel "Riwayat Pengajuan Saya": gabungan semua jenis pengajuan.
 //  - kolom STATUS: badge status. Hanya bisa diklik bila prop `onSelectStatus` diberikan
 //    (saat ini dimatikan lewat PENGAJUAN_VISIBILITY.statusPopup = false).
-//  - kolom AKSI  : [UBAH] tombol pil berwarna sesuai status (DI REVIEW / DISETUJUI / DITOLAK /
+//  - kolom AKSI  : [UBAH] tombol pil berwarna sesuai status (DIREVIEW / DISETUJUI / DITOLAK /
 //    REVISI / TERCATAT); klik -> popup detail pengajuan. Khusus izin sakit yang suratnya belum
 //    ada, tombolnya berubah jadi "UPLOAD SURAT" (surat susulan).
 //
@@ -25,15 +27,18 @@ const STATUS_ICON = { warning: Clock3, success: Check, info: RotateCcw, purple: 
 
 // [BARU] Tombol AKSI berbentuk pil, label & warna mengikuti kode status pengajuan.
 const ACTION_PILL = {
-  PENDING: { label: 'DI REVIEW', Icon: Hourglass, tone: 'review' },
+  PENDING: { label: 'DIREVIEW', Icon: Hourglass, tone: 'review' },
   APPROVED: { label: 'DISETUJUI', Icon: CheckCircle2, tone: 'approved' },
   REJECTED: { label: 'DITOLAK', Icon: XCircle, tone: 'rejected' },
   RETURNED: { label: 'REVISI', Icon: RotateCw, tone: 'returned' },
   RECORDED: { label: 'TERCATAT', Icon: ClipboardCheck, tone: 'recorded' },
 };
+const CANCELLED_LEAVE_PILL = { label: 'BATAL CUTI', Icon: RotateCcw, tone: 'cancelled' };
+const FULL_CANCELLED_LEAVE_PILL = { label: 'DISETUJUI - BATAL CUTI SELURUHNYA', Icon: RotateCcw, tone: 'cancelled' };
 const DEFAULT_ACTION_PILL = { label: 'DETAIL', Icon: FileText, tone: 'recorded' };
 const UPLOAD_ACTION_PILL = { label: 'UPLOAD SURAT', Icon: FileUp, tone: 'upload' };
 const COMPLETE_APPROVAL_PILL = { label: 'LENGKAPI APPROVAL', Icon: FileText, tone: 'review' };
+const PARTIAL_LEAVE_PILL = { label: 'DISETUJUI - BATAL CUTI SEBAGIAN', Icon: RotateCcw, tone: 'partial-cancelled' };
 
 // [BARU] Judul kolom yang bisa diklik untuk sortir naik/turun. Tanpa `onSortChange` tampil sebagai
 // judul biasa (tab Sakit & Izin, Lembur, Tukar Shift tidak berubah).
@@ -144,7 +149,12 @@ export default function PengajuanHistoryTable({
               const needsOvertimeApprovers = item.kind === 'OVERTIME' && item.statusCode === 'PENDING'
                 && !(item.source?.approvals || []).length;
               const typeLabel = item.typeLabel || kind.label; // [BARU]
-              const pill = isUpload ? { ...UPLOAD_ACTION_PILL, label: item.documentStatus?.code === 'REJECTED' ? 'UPLOAD ULANG' : UPLOAD_ACTION_PILL.label } : (needsOvertimeApprovers ? COMPLETE_APPROVAL_PILL : (item.kind === 'SICK' ? DEFAULT_ACTION_PILL : (ACTION_PILL[item.statusCode] || DEFAULT_ACTION_PILL)));
+              const statusPill = item.kind === 'LEAVE' && item.statusCode === 'APPROVED' && getLeaveCancellationSummary(item.source).partial
+                ? PARTIAL_LEAVE_PILL : (ACTION_PILL[item.statusCode] || DEFAULT_ACTION_PILL);
+              const leaveStatusPill = item.kind === 'LEAVE' && item.statusCode === 'CANCELLED'
+                ? (fullyCancelledLeaveLabel(item.source) === 'Batal Cuti' ? CANCELLED_LEAVE_PILL : FULL_CANCELLED_LEAVE_PILL)
+                : statusPill;
+              const pill = isUpload ? { ...UPLOAD_ACTION_PILL, label: item.documentStatus?.code === 'REJECTED' ? 'UPLOAD ULANG' : UPLOAD_ACTION_PILL.label } : (needsOvertimeApprovers ? COMPLETE_APPROVAL_PILL : (item.kind === 'SICK' ? DEFAULT_ACTION_PILL : leaveStatusPill));
               const ActionIcon = pill.Icon;
               const actionLabel = isUpload ? 'Upload surat dokter susulan' : (needsOvertimeApprovers
                 ? 'Lengkapi nama Leader, SPV, dan Manager untuk pengajuan lembur lama'
@@ -157,9 +167,10 @@ export default function PengajuanHistoryTable({
                 >
                   <td className="pgj-strong">{getItemDateLabel(item)}</td>
                   <td><span className={`pgj-kind pgj-kind--${kind.tone}`}>{typeLabel}</span></td>
-                  <td className="pgj-detail" title={item.detailText}>{item.detailText}</td>
+                  <td className="pgj-detail" title={item.detailText}>{item.detailText}{item.kind === 'LEAVE' && <LeaveCancellationSummary item={item.source} compact />}</td>
                   <td>
                     <StatusCell item={item} isSelected={selectedKey === item.key} onSelectStatus={onSelectStatus} />
+                    {item.kind === 'LEAVE' && !/batal\s+cuti\s+sebagian/i.test(item.statusLabel || '') && <LeaveCancellationStatus item={item.source} />}
                     {item.documentStatus && <div className="pgj-document-status">
                       <span className={`pgj-status pgj-status--${item.documentStatus.tone}`}>{item.documentStatus.label}</span>
                       {item.documentStatus.deadline && <small>Batas upload: {item.documentStatus.deadline.split('-').reverse().join('/')} · 23.59 WIB</small>}

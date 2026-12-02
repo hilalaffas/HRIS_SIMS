@@ -1,0 +1,19 @@
+.form-cuti__cancel-leave { margin-right: auto; color: var(--dk-text-red, #be123c); border-color: var(--dk-text-red, #be123c); }
+.form-cuti__cancel-leave:hover { background: var(--dk-tint-red, #fff1f2); }
+.pending-cancel { max-width: 600px; }
+.pending-cancel-note { font-size: 13px; line-height: 1.6; color: var(--dk-text-2, #475569); }
+.pending-cancel-warning { color: var(--dk-text-red, #be123c); font-size: 13px; line-height: 1.6; }
+.pending-cancel button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 480px) {
+  .pending-cancel .form-cuti__footer { flex-wrap: wrap; }
+  .pending-cancel .form-cuti__footer button { white-space: normal; min-height: 42px; }
+}
+
+
+.pending-cancel-summary { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 1.5fr); gap: 12px; padding: 14px; border: 1px solid var(--dk-border, #e2e8f0); border-radius: 10px; font-size: 13px; line-height: 1.6; color: var(--dk-text, #172d25); overflow-wrap: anywhere; }
+
+.pending-cancel-reason { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--dk-text, #172d25); }
+.pending-cancel-reason textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--dk-border, #cbd5e1); border-radius: 8px; resize: vertical; font: inherit; font-weight: 400; background: var(--dk-bg-card, #fff); color: var(--dk-text, #172d25); }
+.pending-cancel-reason textarea:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+.pending-cancel-reason small { font-size: 11px; font-weight: 400; color: var(--dk-text-3, #64748b); }
+@media(max-width:480px) { .pending-cancel-reason textarea { font-size: 16px; } }

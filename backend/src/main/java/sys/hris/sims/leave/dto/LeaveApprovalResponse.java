@@ -50,4 +50,5 @@ public class LeaveApprovalResponse {
     private List<LeaveApprovalLogResponse> approvalLogs;
     private BigDecimal originalTotalDays;
     private List<sys.hris.sims.leave.entity.LeaveDayCancellation> cancellations;
+    private List<LocalDate> activeLeaveDates;
 }

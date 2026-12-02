@@ -10,6 +10,7 @@
 // punya gaya badge (.abs-status-cuti) dan warna PDF.
 import { parseLocalDate } from '../../../services/attendanceService';
 import { dateKey } from './monthlyAttendance';
+import { attachLeaveCancellations } from '../../../utils/leaveCancellation.js';
 
 const APPROVED_PREFIX = 'disetujui'; // status dari CutiService: "Disetujui (ACC)"
 const OPEN_TONES = ['alpha', 'belum'];
@@ -32,18 +33,20 @@ function buildLeaveLabelMap(leaves) {
       cursor && end && cursor <= end;
       cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1)
     ) {
-      labelMap[dateKey(cursor)] = label;
+      const key = dateKey(cursor);
+      if (!(leave.cancellations || []).some(c => c.date === key)) labelMap[key] = label;
     }
   });
   return labelMap;
 }
 
-export function attachApprovedLeave(rows, approvedLeaves = []) {
-  if (approvedLeaves.length === 0) return rows;
-  const labelMap = buildLeaveLabelMap(approvedLeaves);
-  return rows.map((row) => {
+export function attachApprovedLeave(rows, leaves = []) {
+  if (leaves.length === 0) return rows;
+  const labelMap = buildLeaveLabelMap(filterApprovedLeaves(leaves));
+  const withLeave = rows.map((row) => {
     const label = labelMap[row.date];
     if (!label || !OPEN_TONES.includes(row.tone)) return row;
     return { ...row, status: 'CUTI', tone: 'cuti', note: label, noteDetail: label };
   });
+  return attachLeaveCancellations(withLeave, leaves);
 }

@@ -1,3 +1,5 @@
+import { fullyCancelledLeaveLabel } from '../../utils/leaveCancellation';
+import LeaveCancellationSummary, { LeaveCancellationStatus } from '../../components/LeaveCancellationSummary';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Dropdown from '../../components/Dropdown';
 import Skeleton from '../../components/Skeleton'; // [BARU]
@@ -50,7 +52,7 @@ const STATUS_TABS = [
 ];
 
 const STATUS_META = {
-  DIBATALKAN: { label: 'Batal Cuti', className: 'dikembalikan' },
+  DIBATALKAN: { label: 'Batal Cuti', className: 'ditolak' },
   PROSES: { label: 'Menunggu', className: 'proses' },
   DISETUJUI: { label: 'Disetujui', className: 'disetujui' },
   DIKEMBALIKAN: { label: 'Dikembalikan', className: 'dikembalikan' },
@@ -92,7 +94,8 @@ function normalizeSelfRow(item) {
     startDate: item.rawDetail?.startDate || null, // [BARU] untuk urutan tanggal cuti
     employeeName: null,
     leaveType: item.jenisCuti || 'Cuti',
-    period: item.totalHari ? `${item.stringTanggal} (${item.totalHari})` : item.stringTanggal,
+    cancellation: item,
+    period: !item.cancellations?.length && item.totalHari ? `${item.stringTanggal} (${item.totalHari})` : item.stringTanggal,
     statusCode: LABEL_TO_STATUS_CODE[item.status] || 'PROSES',
   };
 }
@@ -105,7 +108,8 @@ function normalizeOthersRow(item) {
     startDate: item.startDate || null, // [BARU] untuk urutan tanggal cuti
     employeeName: item.karyawan?.nama || 'Karyawan',
     leaveType: item.jenisCuti || 'Cuti',
-    period: item.durasi,
+    cancellation: item,
+    period: item.cancellations?.length ? item.durasi?.split(' · Batal')[0] : item.durasi,
     statusCode: item.statusBerkas || 'PROSES',
   };
 }
@@ -322,9 +326,10 @@ export default function RiwayatCuti({ user }) {
                     </div>
                   )}
                   <div role="cell" className="rc-cell" data-label="Jenis Cuti">{item.leaveType}</div>
-                  <div role="cell" className="rc-cell rc-row__period" data-label="Periode & Durasi">{item.period}</div>
+                  <div role="cell" className="rc-cell rc-row__period" data-label="Periode & Durasi">{item.period}<LeaveCancellationSummary item={item.cancellation} compact /></div>
                   <div role="cell" className="rc-cell" data-label="Status">
-                    <span className={`rc-badge rc-badge--${meta.className}`}>{meta.label}</span>
+                    <span className={`rc-badge rc-badge--${meta.className}`}>{item.statusCode === 'DIBATALKAN' ? fullyCancelledLeaveLabel(item.cancellation || item) : meta.label}</span>
+                    <LeaveCancellationStatus item={item.cancellation} />
                   </div>
                 </div>
               );

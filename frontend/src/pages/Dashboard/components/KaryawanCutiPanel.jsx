@@ -38,6 +38,8 @@ const formatTanggal = (isoDate) => {
 };
 
 const formatRentang = (item) => {
+  if (item.activeRanges?.length) return item.activeRanges.map(range => range.start === range.end
+    ? formatTanggal(range.start) : `${formatTanggal(range.start)} - ${formatTanggal(range.end)}`).join(' · ');
   if (item.startDate === item.endDate) return formatTanggal(item.startDate);
   return `${formatTanggal(item.startDate)} - ${formatTanggal(item.endDate)}`;
 };

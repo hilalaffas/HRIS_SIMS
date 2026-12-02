@@ -217,9 +217,11 @@ export default function CalendarCard({ selectedDate, onDateClick, onHolidaysChan
   const monthEnd = new Date(currentYear, currentMonth + 1, 0);
   const currentMonthTeamLeaves = teamLeaveList
     .filter((item) => {
-      const start = new Date(`${item.startDate}T00:00:00`);
-      const end = new Date(`${item.endDate}T00:00:00`);
-      return start <= monthEnd && end >= monthStart;
+      return (item.activeRanges || [{ start: item.startDate, end: item.endDate }]).some(range => {
+        const start = new Date(`${range.start}T00:00:00`);
+        const end = new Date(`${range.end}T00:00:00`);
+        return start <= monthEnd && end >= monthStart;
+      });
     })
     .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
 

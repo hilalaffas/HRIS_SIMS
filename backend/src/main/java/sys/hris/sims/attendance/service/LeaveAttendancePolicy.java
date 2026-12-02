@@ -120,7 +120,7 @@ public class LeaveAttendancePolicy {
             // libur yang sudah disetujui) tetap aman walau tanggalnya tercakup rentang cuti.
             int deleted = 0;
             for (LocalDate date = cuti.getStartDate(); !date.isAfter(cuti.getEndDate()); date = date.plusDays(1)) {
-                if (isNonWorkingDay(employee, date, null)) continue;
+                if (cuti.cancelledOn(date) || isNonWorkingDay(employee, date, null)) continue;
                 deleted += attendanceRepository.deleteAbsenInRange(employeeId, date, date);
             }
             return deleted;

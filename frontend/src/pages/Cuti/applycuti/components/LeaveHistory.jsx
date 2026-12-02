@@ -1,3 +1,4 @@
+import LeaveCancellationSummary, { LeaveCancellationStatus } from '../../../../components/LeaveCancellationSummary';
 import React, { useEffect, useMemo, useState } from 'react';
 import Dropdown from '../../../../components/Dropdown';
 import './LeaveHistory.css';
@@ -7,6 +8,7 @@ import './LeaveHistory.css';
 const STATUS_FILTER_OPTIONS = [
   { value: 'Semua Berkas', label: 'Semua Berkas' },
   { value: 'Dalam Proses', label: 'Dalam Proses' },
+  { value: 'Batal Cuti', label: 'Batal Cuti' },
   { value: 'Disetujui (ACC)', label: 'Disetujui (ACC)' },
   { value: 'Dikembalikan', label: 'Dikembalikan' },
   { value: 'Ditolak', label: 'Ditolak' },
@@ -186,8 +188,9 @@ const LeaveHistory = ({
                         {getLeaveTypeName(item.jenisCuti)}
                       </span>
                       <p className="history-item-dates">
-                        {formatShortDateRange(item.stringTanggal)} {item.totalHari && `(${item.totalHari})`}
+                        {formatShortDateRange(item.stringTanggal)} {!item.cancellations?.length && item.totalHari && `(${item.totalHari})`}
                       </p>
+                      <LeaveCancellationSummary item={item} compact />
                     </div>
                   </div>
 
@@ -219,6 +222,7 @@ const LeaveHistory = ({
                         {classCleanStatus === 'disetujuiacc' ? 'DISETUJUI' : statusUpper}
                       </button>
                     )}
+                    <LeaveCancellationStatus item={item} />
                   </div>
                 </div>
               );

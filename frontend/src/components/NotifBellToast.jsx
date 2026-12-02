@@ -17,6 +17,7 @@ const TYPE_META = {
   returned: { tone: 'warning', titleKey: 'notif.toast.returned' },
   rejected: { tone: 'danger', titleKey: 'notif.toast.rejected' },
   new: { tone: 'brand', titleKey: 'notif.toast.new' },
+  'leave-cancelled': { tone: 'danger', titleKey: 'notif.toast.leaveCancelled' },
   'leave-approval': { tone: 'brand', titleKey: 'notif.toast.new' },
   'password-reset': { tone: 'info', titleKey: 'notif.toast.passwordReset' },
   'sick-approved': { tone: 'success', titleKey: 'notif.toast.approved' },
@@ -130,7 +131,8 @@ export default function NotifBellToast({ notification, extraCount = 0, anchorRef
 
   if (!notification || !pos) return null;
 
-  const meta = TYPE_META[notification.type] || DEFAULT_META;
+  const meta = notification.type === 'leave-cancelled' && notification.params?.partialCancellation
+    ? { tone: 'warning', titleKey: 'notif.toast.leavePartiallyCancelled' } : TYPE_META[notification.type] || DEFAULT_META;
   const iconKey = ICON_PATHS[meta.tone] ? meta.tone : 'info';
   const pauseOnMouse = (event) => { if (event.pointerType === 'mouse') setPaused(true); };
   const resumeOnMouse = (event) => { if (event.pointerType === 'mouse') setPaused(false); };

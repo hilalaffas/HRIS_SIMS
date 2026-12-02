@@ -16,6 +16,9 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     @Query("select e from Employee e where e.employeeId=:id")
     Optional<Employee> findForLeaveUpdate(@Param("id") Long id);
 
+    @Query("select e.employeeId from Employee e where e.user.username=:username")
+    Optional<Long> findEmployeeIdForUsername(@Param("username") String username);
+
     List<Employee> findByUser_UserId(Long userId);
     Optional<Employee> findFirstByUser_Username(String username);
     List<Employee> findByIsActive(Boolean isActive); 

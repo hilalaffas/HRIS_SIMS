@@ -173,7 +173,8 @@ public class LeaveService {
                         cuti.getLeaveType() != null ? cuti.getLeaveType().getName() : "Cuti",
                         cuti.getStartDate(),
                         cuti.getEndDate(),
-                        cuti.getStatus().getStatusName()))
+                        cuti.getStatus().getStatusName(),
+                        cuti.getCancellations().stream().map(c -> c.getDate()).toList()))
                 .toList();
     }
 
@@ -796,12 +797,153 @@ public class LeaveService {
         cuti.setManualLeaveDays(manualUsed);
     }
 
+    public record PendingCancellationOptions(List<LocalDate> dates, BigDecimal dayValue, BigDecimal remainingDays) {}
+
+    @Transactional(readOnly = true)
+    public PendingCancellationOptions pendingCancellationOptions(Long id, String username) {
+        Employee employee = getEmployeeByUsername(username);
+        LeaveRequest leave = getCutiById(id);
+        assertPendingCancellation(leave, employee);
+        return pendingCancellationOptions(leave);
+    }
+
+    private void assertPendingCancellation(LeaveRequest leave, Employee employee) {
+        if (!employee.getEmployeeId().equals(leave.getEmployee().getEmployeeId()))
+            throw new IllegalStateException("Anda hanya dapat membatalkan cuti sendiri.");
+        if (!ACTION_PENDING.equalsIgnoreCase(leave.getStatus().getStatusName())
+                || Boolean.TRUE.equals(leave.getImportedHistory()) || isForfeiture(leave))
+            throw new IllegalStateException("Pembatalan pengajuan hanya tersedia untuk cuti yang masih diproses.");
+    }
+
+    // Use the same counted dates as cancellation; do not infer holidays in the browser.
+    public List<LocalDate> displayActiveLeaveDates(LeaveRequest leave) {
+        return leave.getCancellations().isEmpty() ? null : pendingCancellationOptions(leave).dates();
+    }
+
+    public sys.hris.sims.leave.dto.LeaveRecordResponse toRecordResponse(LeaveRequest leave) {
+        return sys.hris.sims.leave.dto.LeaveRecordResponse.from(leave, displayActiveLeaveDates(leave));
+    }
+
+    private PendingCancellationOptions pendingCancellationOptions(LeaveRequest leave) {
+        boolean calendar = countsCalendarDays(leave);
+        Set<LocalDate> holidays = calendar ? Set.of() : getHolidayDates(leave.getStartDate(), leave.getEndDate());
+        List<LocalDate> dates = leave.getStartDate().datesUntil(leave.getEndDate().plusDays(1))
+                .filter(date -> !leave.cancelledOn(date))
+                .filter(date -> calendar || (date.getDayOfWeek() != DayOfWeek.SATURDAY
+                        && date.getDayOfWeek() != DayOfWeek.SUNDAY && !holidays.contains(date))).toList();
+        BigDecimal value = leave.getSession() == null || leave.getSession().isBlank() ? BigDecimal.ONE : new BigDecimal("0.5");
+        return new PendingCancellationOptions(dates, value, nonNullDays(leave.getTotalDays()));
+    }
+
+    @Transactional
+    public LeaveRequest cancelPending(Long id, String username, String reason) {
+        Employee actor = getEmployeeByUsername(username);
+        Employee employee = karyawanRepository.findForLeaveUpdate(actor.getEmployeeId())
+                .orElseThrow(() -> new IllegalStateException("Data karyawan tidak ditemukan"));
+        LeaveRequest leave = cutiRepository.findForCancellation(id)
+                .orElseThrow(() -> new IllegalStateException("Pengajuan cuti tidak ditemukan"));
+        if (!employee.getEmployeeId().equals(leave.getEmployee().getEmployeeId()))
+            throw new IllegalStateException("Anda hanya dapat membatalkan cuti sendiri.");
+        // Repeated cancellation is successful without changing quota or duplicating logs.
+        if ("CANCELLED".equalsIgnoreCase(leave.getStatus().getStatusName())) return leave;
+        String cancellationReason = reason == null ? "" : reason.trim();
+        if (cancellationReason.isBlank()) throw new IllegalArgumentException("Alasan pembatalan cuti wajib diisi.");
+        if (cancellationReason.length() > 500) throw new IllegalArgumentException("Alasan pembatalan maksimal 500 karakter.");
+        assertPendingCancellation(leave, employee);
+        var options = pendingCancellationOptions(leave);
+        var fresh = options.dates();
+        LocalDateTime now = LocalDateTime.now(cancellationClock);
+        for (LocalDate date : fresh) leave.getCancellations().add(sys.hris.sims.leave.entity.LeaveDayCancellation.builder()
+                .date(date).cancelledAt(now).actorId(employee.getEmployeeId()).actorName(employee.getFullName()).reason(cancellationReason)
+                .days(options.dayValue()).returnedManualDays(BigDecimal.ZERO).returnedQuotaDays(BigDecimal.ZERO).build());
+        leave.setTotalDays(BigDecimal.ZERO);
+        leave.setStatus(getStatus("CANCELLED"));
+        LeaveRequest saved = cutiRepository.save(leave);
+        notifyApproversOfCancellation(saved, employee, cancellationReason, fresh);
+        return saved;
+    }
+
+    public record ApprovedCancellationOptions(List<LocalDate> dates, BigDecimal dayValue, BigDecimal remainingDays,
+                                               boolean deductsQuota, LocalDate serverDate) {}
+
+    @Transactional(readOnly = true)
+    public ApprovedCancellationOptions approvedCancellationOptions(Long id, String username) {
+        Employee employee = getEmployeeByUsername(username);
+        LeaveRequest leave = getCutiById(id);
+        assertApprovedCancellation(leave, employee);
+        return approvedCancellationOptions(leave);
+    }
+
+    private void assertApprovedCancellation(LeaveRequest leave, Employee employee) {
+        if (!employee.getEmployeeId().equals(leave.getEmployee().getEmployeeId()))
+            throw new IllegalStateException("Anda hanya dapat membatalkan cuti sendiri.");
+        if (!ACTION_APPROVED.equalsIgnoreCase(leave.getStatus().getStatusName())
+                || Boolean.TRUE.equals(leave.getImportedHistory()) || isForfeiture(leave))
+            throw new IllegalStateException("Pemilihan tanggal pembatalan hanya tersedia untuk cuti yang sudah disetujui.");
+    }
+
+    private ApprovedCancellationOptions approvedCancellationOptions(LeaveRequest leave) {
+        LocalDate today = LocalDate.now(cancellationClock);
+        var options = pendingCancellationOptions(leave);
+        return new ApprovedCancellationOptions(options.dates().stream().filter(date -> !date.isBefore(today)).toList(),
+                options.dayValue(), options.remainingDays(), Boolean.TRUE.equals(leave.getLeaveType().getDeductsAnnualQuota()), today);
+    }
+
+    @Transactional
+    public LeaveRequest cancelApprovedDates(Long id, String username, List<LocalDate> dates, String reason) {
+        Long actorId = karyawanRepository.findEmployeeIdForUsername(username)
+                .orElseThrow(() -> new IllegalStateException("Data karyawan tidak ditemukan"));
+        Employee employee = karyawanRepository.findForLeaveUpdate(actorId)
+                .orElseThrow(() -> new IllegalStateException("Data karyawan tidak ditemukan"));
+        LeaveRequest leave = cutiRepository.findForCancellation(id)
+                .orElseThrow(() -> new IllegalStateException("Pengajuan cuti tidak ditemukan"));
+        if (!employee.getEmployeeId().equals(leave.getEmployee().getEmployeeId()))
+            throw new IllegalStateException("Anda hanya dapat membatalkan cuti sendiri.");
+        if (dates == null || dates.isEmpty() || dates.stream().anyMatch(Objects::isNull))
+            throw new IllegalArgumentException("Pilih minimal satu tanggal cuti untuk dibatalkan.");
+        var selected = dates.stream().distinct().sorted().toList();
+        if (selected.stream().anyMatch(date -> date.isBefore(leave.getStartDate()) || date.isAfter(leave.getEndDate())))
+            throw new IllegalArgumentException("Tanggal pembatalan berada di luar pengajuan cuti.");
+        // A request retried after a successful partial/full cancellation never refunds twice.
+        if ((ACTION_APPROVED.equalsIgnoreCase(leave.getStatus().getStatusName()) || "CANCELLED".equalsIgnoreCase(leave.getStatus().getStatusName()))
+                && selected.stream().allMatch(leave::cancelledOn)) return leave;
+        assertApprovedCancellation(leave, employee);
+        String cancellationReason = reason == null ? "" : reason.trim();
+        if (cancellationReason.isBlank()) throw new IllegalArgumentException("Alasan pembatalan cuti wajib diisi.");
+        if (cancellationReason.length() > 500) throw new IllegalArgumentException("Alasan pembatalan maksimal 500 karakter.");
+        var options = approvedCancellationOptions(leave);
+        var fresh = selected.stream().filter(date -> !leave.cancelledOn(date)).toList();
+        if (!options.dates().containsAll(fresh))
+            throw new IllegalArgumentException("Hanya tanggal cuti aktif hari ini atau mendatang yang dapat dibatalkan.");
+        BigDecimal cancellationDays = options.dayValue().multiply(BigDecimal.valueOf(fresh.size()));
+        if (options.remainingDays().compareTo(cancellationDays) < 0)
+            throw new IllegalStateException("Jumlah tanggal melebihi sisa hari cuti pengajuan ini.");
+        LocalDateTime now = LocalDateTime.now(cancellationClock);
+        for (LocalDate date : fresh) {
+            BigDecimal oldTotal = nonNullDays(leave.getTotalDays());
+            BigDecimal oldManual = nonNullDays(leave.getManualLeaveDays());
+            BigDecimal remaining = oldTotal.subtract(options.dayValue());
+            rebalanceManualLeave(leave, oldTotal, remaining);
+            BigDecimal returnedManual = oldManual.subtract(nonNullDays(leave.getManualLeaveDays())).max(BigDecimal.ZERO);
+            leave.getCancellations().add(sys.hris.sims.leave.entity.LeaveDayCancellation.builder()
+                    .date(date).cancelledAt(now).actorId(employee.getEmployeeId()).actorName(employee.getFullName())
+                    .reason(cancellationReason).days(options.dayValue()).returnedManualDays(returnedManual)
+                    .returnedQuotaDays(options.deductsQuota() ? options.dayValue() : BigDecimal.ZERO).build());
+            leave.setTotalDays(remaining);
+            if (date.equals(options.serverDate())) leaveAttendancePolicy.clearCancelledSession(employee, date);
+        }
+        if (leave.getTotalDays().signum() == 0) leave.setStatus(getStatus("CANCELLED"));
+        LeaveRequest saved = cutiRepository.save(leave);
+        notifyApproversOfCancellation(saved, employee, cancellationReason, fresh);
+        return saved;
+    }
+
     @Transactional
     public LeaveRequest cancelToday(Long id, String username) {
         LocalDate today = LocalDate.now(cancellationClock);
-        Employee actor = karyawanRepository.findFirstByUser_Username(username)
+        Long actorId = karyawanRepository.findEmployeeIdForUsername(username)
                 .orElseThrow(() -> new IllegalStateException("Data karyawan tidak ditemukan"));
-        Employee employee = karyawanRepository.findForLeaveUpdate(actor.getEmployeeId())
+        Employee employee = karyawanRepository.findForLeaveUpdate(actorId)
                 .orElseThrow(() -> new IllegalStateException("Data karyawan tidak ditemukan"));
         LeaveRequest leave = cutiRepository.findForCancellation(id)
                 .orElseThrow(() -> new IllegalStateException("Pengajuan cuti tidak ditemukan"));
@@ -923,7 +1065,12 @@ public class LeaveService {
             throw new RuntimeException("Catatan approval wajib diisi");
         }
 
-        LeaveRequest cuti = getCutiById(leaveRequestId);
+        Long ownerId = cutiRepository.findOwnerId(leaveRequestId)
+                .orElseThrow(() -> new IllegalStateException("Pengajuan cuti tidak ditemukan"));
+        karyawanRepository.findForLeaveUpdate(ownerId)
+                .orElseThrow(() -> new IllegalStateException("Data karyawan tidak ditemukan"));
+        LeaveRequest cuti = cutiRepository.findForCancellation(leaveRequestId)
+                .orElseThrow(() -> new IllegalStateException("Pengajuan cuti tidak ditemukan"));
         Employee reviewer = getEmployeeByUsername(reviewerUsername);
         // [UBAH] HRD_ADMIN & HRD_KARYAWAN sama-sama dipetakan ke tahap "HRD".
         String approverRole = resolveApprovalStageRole(reviewer);
@@ -1056,6 +1203,20 @@ public class LeaveService {
         notificationService.notifyUser(requester.getUser(), type, cuti.getLeaveRequestId(), params);
     }
 
+    private void notifyApproversOfCancellation(LeaveRequest leave, Employee requester, String reason, List<LocalDate> dates) {
+        Map<String, Object> params = buildLeaveNotificationParams(leave);
+        params.put("requesterName", requester.getFullName());
+        params.put("reason", reason);
+        params.put("cancelledDates", dates.stream().map(LocalDate::toString).toList());
+        params.put("partialCancellation", nonNullDays(leave.getTotalDays()).signum() > 0);
+        var recipients = approvalRepository.findByLeaveRequest_LeaveRequestId(leave.getLeaveRequestId()).stream()
+                .map(LeaveRequestApproval::getApproverEmployee).filter(Objects::nonNull)
+                .map(Employee::getUser).filter(Objects::nonNull).filter(user -> user.getUserId() != null)
+                .collect(Collectors.toMap(User::getUserId, user -> user, (first, second) -> first));
+        recipients.values().forEach(user -> notificationService.notifyUser(user,
+                NotificationService.TYPE_LEAVE_CANCELLED, leave.getLeaveRequestId(), params));
+    }
+
     // Kabari semua approver yang ditugaskan (Leader/SPV/Manager) bahwa ada pengajuan baru.
     private void notifyApproversOfNewRequest(LeaveRequest cuti, Employee requester) {
         Map<String, Object> params = buildLeaveNotificationParams(cuti);
@@ -1156,8 +1317,10 @@ public class LeaveService {
 
         for (var cancellation : cuti.getCancellations()) {
             logs.add(new LeaveApprovalLogResponse("PEMOHON", "CANCELLED", cancellation.getActorName(),
-                    "Batal cuti tanggal " + cancellation.getDate() + "; kuota dikembalikan "
-                            + cancellation.getReturnedQuotaDays() + " hari", cancellation.getCancelledAt()));
+                    "Batal cuti tanggal " + cancellation.getDate()
+                            + (cancellation.getReason() == null || cancellation.getReason().isBlank() ? "" : "; alasan: " + cancellation.getReason())
+                            + (nonNullDays(cancellation.getReturnedQuotaDays()).signum() > 0
+                               ? "; kuota dikembalikan " + cancellation.getReturnedQuotaDays() + " hari" : ""), cancellation.getCancelledAt()));
         }
 
         // Mengambil data Leader, SPV, dan Manager dari tabel approvals
@@ -1196,7 +1359,8 @@ public class LeaveService {
                 cuti.getReviewNote(),
                 logs,
                 cuti.getOriginalTotalDays(),
-                List.copyOf(cuti.getCancellations())
+                List.copyOf(cuti.getCancellations()),
+                displayActiveLeaveDates(cuti)
         );
     }
 
@@ -1391,6 +1555,7 @@ public class LeaveService {
     private BigDecimal calculateLeaveDays(LeaveRequest cuti) {
         BigDecimal original = calculateOriginalLeaveDays(cuti);
         BigDecimal cancelled = cuti.getCancellations().stream()
+                .filter(c -> !c.getDate().isBefore(cuti.getStartDate()) && !c.getDate().isAfter(cuti.getEndDate()))
                 .filter(c -> countsCalendarDays(cuti) || calculateWorkingDays(c.getDate(),c.getDate()) > 0)
                 .map(sys.hris.sims.leave.entity.LeaveDayCancellation::getDays).reduce(BigDecimal.ZERO,BigDecimal::add);
         return original.subtract(cancelled).max(BigDecimal.ZERO);

@@ -257,7 +257,7 @@ export default function useLeaveApplication(user, { notify = (message) => window
           date.setDate(date.getDate() + 1)
         ) {
           const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-          dates.add(key);
+          if (!(record.cancellations || []).some(c => c.date === key)) dates.add(key);
         }
       });
     return dates;
@@ -631,6 +631,16 @@ export default function useLeaveApplication(user, { notify = (message) => window
     }
   }
 
+  async function handleLeaveCancellationSaved() {
+    window.dispatchEvent(new Event('sims:leave-changed'));
+    const id = selectedDetail?.id;
+    await load();
+    if (id) {
+      const detail = mapApproval(await getMyLeaveDetail(id), employeeLookup);
+      setSelectedDetail(detail);
+    }
+  }
+
   // [UBAH] Sekarang menerima parameter opsional ke-2 `{ scrollToForm,
   // showReminder }`, default keduanya TRUE -- artinya dipanggil tanpa opsi
   // (seperti tombol "Edit" di LeaveHistory.jsx) perilakunya PERSIS SAMA
@@ -787,6 +797,7 @@ export default function useLeaveApplication(user, { notify = (message) => window
     handleCancelConfirm,
     selectedDetail,
     handleOpenDetail,
+    handleLeaveCancellationSaved,
     handleEditKembali,
     handleEditInModal,
     handleCloseDetailModal,

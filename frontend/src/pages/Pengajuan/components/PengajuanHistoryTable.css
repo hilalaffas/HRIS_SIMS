@@ -119,7 +119,7 @@ button.pgj-status:focus-visible { outline: 2px solid #57b89a; outline-offset: 2p
 .pgj-status.is-active { box-shadow: 0 0 0 2px currentColor; }
 button.pgj-status.is-active:hover { box-shadow: 0 0 0 2px currentColor, 0 3px 8px rgba(26, 52, 67, 0.14); }
 
-/* ----- Tombol aksi: pil berwarna sesuai status (DI REVIEW / DISETUJUI / DITOLAK / REVISI / ...) ----- */
+/* ----- Tombol aksi: pil berwarna sesuai status (DIREVIEW / DISETUJUI / DITOLAK / REVISI / ...) ----- */
 .pgj-action {
   --pill-from: #64748b;
   --pill-to: #94a3b8;
@@ -149,6 +149,7 @@ button.pgj-status.is-active:hover { box-shadow: 0 0 0 2px currentColor, 0 3px 8p
 .pgj-action svg { width: 14px; height: 14px; flex-shrink: 0; }
 .pgj-action--review { --pill-from: #ff7a1a; --pill-to: #fbbf24; --pill-glow: rgba(249, 115, 22, 0.35); }
 .pgj-action--approved { --pill-from: #10b981; --pill-to: #34d399; --pill-glow: rgba(16, 185, 129, 0.35); }
+.pgj-action--partial-cancelled { --pill-from: #92400e; --pill-to: #b45309; --pill-glow: rgba(180, 83, 9, 0.25); max-width: 100%; min-width: 0; white-space: normal; }
 .pgj-action--rejected { --pill-from: #f43f5e; --pill-to: #fb7185; --pill-glow: rgba(244, 63, 94, 0.35); }
 .pgj-action--returned { --pill-from: #3b82f6; --pill-to: #60a5fa; --pill-glow: rgba(59, 130, 246, 0.35); }
 .pgj-action--upload { --pill-from: #8b5cf6; --pill-to: #a78bfa; --pill-glow: rgba(139, 92, 246, 0.35); }
@@ -205,3 +206,5 @@ button.pgj-status.is-active:hover { box-shadow: 0 0 0 2px currentColor, 0 3px 8p
 .pgj-document-status small { color: var(--color-text-muted); max-width: 280px; white-space: normal; overflow-wrap: anywhere; }
 
 .pgj-status--purple { color: var(--dk-text-purple, #7e22ce); background: var(--dk-tint-purple, #f3e8ff); }
+
+.pgj-action--cancelled { --pill-from: #9f1239; --pill-to: #be123c; --pill-glow: rgba(190, 18, 60, 0.25); max-width: 100%; min-width: 0; white-space: normal; }

@@ -23,6 +23,7 @@ export const NOTIFICATION_ACTIONS = {
   'step-approved': { kind: 'leave-modal', mode: 'mine', hintKey: 'notif.hint.progress', tone: 'success' },
   returned: { kind: 'leave-modal', mode: 'mine', hintKey: 'notif.hint.note', tone: 'warning' },
   rejected: { kind: 'leave-modal', mode: 'mine', hintKey: 'notif.hint.reason', tone: 'danger' },
+  'leave-cancelled': { kind: 'leave-modal', mode: 'approval', hintKey: 'notif.hint.detail', tone: 'danger' },
   'leave-approval': { kind: 'leave-modal', mode: 'approval', hintKey: 'notif.hint.detail', tone: 'brand' },
 
   'sick-approved': { kind: 'navigate', getPath: sickPath, hintKey: 'notif.hint.attendance', tone: 'success' },

@@ -1,3 +1,4 @@
+import { hasActiveLeaveOverlap } from '../../../../utils/leaveCancellation.js';
 import React, { useState, useEffect, useRef } from 'react';
 import Dropdown from '../../../../components/Dropdown';
 import './LeaveForm.css';
@@ -227,7 +228,7 @@ const LeaveTypeDateSection = ({
       const itemStart = String(item?.startDate || '').split('T')[0];
       const itemEnd = String(item?.endDate || '').split('T')[0];
       if (!itemStart || !itemEnd) return false;
-      return startDate <= itemEnd && endDate >= itemStart;
+      return hasActiveLeaveOverlap(item, startDate, endDate);
     });
   })();
 

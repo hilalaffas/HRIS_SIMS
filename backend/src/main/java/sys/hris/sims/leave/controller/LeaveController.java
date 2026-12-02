@@ -61,6 +61,38 @@ public class LeaveController {
         return user != null ? user.getUserId() : null;
     }
 
+    @GetMapping("/{id}/pending-cancellation")
+    public ResponseEntity<LeaveService.PendingCancellationOptions> pendingCancellation(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(cutiService.pendingCancellationOptions(id, authentication.getName()));
+    }
+
+    public record CancelPendingRequest(String reason) {}
+
+    @PostMapping("/{id}/cancel-pending")
+    public ResponseEntity<LeaveSubmissionResponse> cancelPending(@PathVariable Long id,
+            @RequestBody CancelPendingRequest body, Authentication authentication, HttpServletRequest request) {
+        LeaveRequest saved = cutiService.cancelPending(id, authentication.getName(), body.reason());
+        activityLogService.log(authentication.getName(), getCurrentUserId(authentication), "CANCEL_PENDING_LEAVE",
+                "leave_requests", id, "Membatalkan seluruh pengajuan cuti; alasan: " + body.reason(), request);
+        return ResponseEntity.ok(LeaveSubmissionResponse.from(saved));
+    }
+
+    public record CancelApprovedDatesRequest(List<java.time.LocalDate> dates, String reason) {}
+
+    @GetMapping("/{id}/approved-cancellation")
+    public ResponseEntity<LeaveService.ApprovedCancellationOptions> approvedCancellation(@PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(cutiService.approvedCancellationOptions(id, authentication.getName()));
+    }
+
+    @PostMapping("/{id}/cancel-approved-dates")
+    public ResponseEntity<LeaveSubmissionResponse> cancelApprovedDates(@PathVariable Long id,
+            @RequestBody CancelApprovedDatesRequest body, Authentication authentication, HttpServletRequest request) {
+        LeaveRequest saved = cutiService.cancelApprovedDates(id, authentication.getName(), body.dates(), body.reason());
+        activityLogService.log(authentication.getName(), getCurrentUserId(authentication), "CANCEL_APPROVED_LEAVE_DATES",
+                "leave_requests", id, "Membatalkan cuti disetujui: " + body.dates() + "; alasan: " + body.reason(), request);
+        return ResponseEntity.ok(LeaveSubmissionResponse.from(saved));
+    }
+
     @PostMapping("/{id}/cancel-today")
     public ResponseEntity<LeaveSubmissionResponse> cancelToday(@PathVariable Long id, Authentication authentication, HttpServletRequest request) {
         LeaveRequest saved = cutiService.cancelToday(id,authentication.getName());
@@ -79,7 +111,7 @@ public class LeaveController {
         // catat activity log
         activityLogService.log(authentication.getName(), getCurrentUserId(authentication), "GET_MY_CUTI", "leave_requests", employee.getEmployeeId(), "Melihat riwayat cuti sendiri", httpRequest);
 
-        return ResponseEntity.ok(cutiService.getCutiByKaryawan(employee.getEmployeeId()).stream().map(LeaveRecordResponse::from).toList());
+        return ResponseEntity.ok(cutiService.getCutiByKaryawan(employee.getEmployeeId()).stream().map(cutiService::toRecordResponse).toList());
     }
 
     // [BARU] GET progres approval per-tahap milik user yang sedang login --
@@ -110,7 +142,7 @@ public class LeaveController {
         // catat activity log
         activityLogService.log(authentication.getName(), getCurrentUserId(authentication), "GET_ALL_CUTI", "leave_requests", null, "Melihat semua data cuti", httpRequest);
 
-        return ResponseEntity.ok(cutiService.getAllCuti().stream().map(LeaveRecordResponse::from).toList());
+        return ResponseEntity.ok(cutiService.getAllCuti().stream().map(cutiService::toRecordResponse).toList());
     }
 
     // GET cuti by ID
@@ -123,7 +155,7 @@ public class LeaveController {
         if (!hiddenAccountPolicy.canAccess(found.getEmployee(), authentication.getName())) { // [BARU]
             throw new RuntimeException("Cuti tidak ditemukan");
         }
-        return ResponseEntity.ok(LeaveRecordResponse.from(found));
+        return ResponseEntity.ok(cutiService.toRecordResponse(found));
     }
 
     // GET detail cuti untuk pemohon sendiri, LENGKAP dengan info approver
@@ -145,7 +177,7 @@ public class LeaveController {
         activityLogService.log(authentication.getName(), getCurrentUserId(authentication), "GET_CUTI_BY_KARYAWAN", "leave_requests", idKaryawan, "Melihat data cuti karyawan id: " + idKaryawan, httpRequest);
         
         guardEmployeeAccess(idKaryawan, authentication); // [BARU]
-        return ResponseEntity.ok(cutiService.getCutiByKaryawan(idKaryawan).stream().map(LeaveRecordResponse::from).toList());
+        return ResponseEntity.ok(cutiService.getCutiByKaryawan(idKaryawan).stream().map(cutiService::toRecordResponse).toList());
     }
 
     // GET total sisa cuti tahunan user yang sedang login
@@ -206,7 +238,7 @@ public class LeaveController {
 
     @GetMapping("/calendar")
     public ResponseEntity<List<LeaveRecordResponse>> getCalendarLeaves(@RequestParam int year) {
-        return ResponseEntity.ok(cutiService.getCalendarLeaves(year).stream().map(LeaveRecordResponse::from).toList());
+        return ResponseEntity.ok(cutiService.getCalendarLeaves(year).stream().map(cutiService::toRecordResponse).toList());
     }
 
     // POST ajukan cuti baru

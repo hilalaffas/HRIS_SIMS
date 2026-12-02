@@ -1,4 +1,4 @@
-import { cancellationText } from '../utils/leaveCancellation';
+import { cancellationText, getLeaveCancellationSummary } from '../utils/leaveCancellation';
 import { api, getStoredToken } from './api'; // [UBAH] + getStoredToken (dipakai berbagi hasil polling approval)
 
 const statusLabel = (value) => ({ 
@@ -165,6 +165,8 @@ export function mapMyLeave(item) {
   const totalDays = normalizedLeaveDays(item);
   return {
     cancellations: item.cancellations || [],
+    activeLeaveDates: item.activeLeaveDates,
+    approvedAt: item.approvedAt || null,
     originalTotalDays: item.originalTotalDays,
     id: item.leaveRequestId || item.id,
     userName: item.employee?.fullName || item.employeeName,
@@ -243,8 +245,8 @@ export const getMyCoverageReminders = (config = {}) => api.get('/api/cuti/me/cov
 // yang setara `byDate`):
 // - byDate: peta tanggal ('YYYY-MM-DD') -> array cuti di hari itu. Dipakai
 //   untuk mewarnai kotak kalender (tidak berubah dari sebelumnya).
-// - list: [BARU] satu entri per PENGAJUAN cuti (bukan per-hari) dengan
-//   rentang startDate/endDate utuh. Dipakai KaryawanCutiPanel untuk
+// - list: satu rentang jika berurutan; per hari jika ada tanggal terputus, dengan
+//   rentang startDate/endDate yang masih berlaku (terpisah jika tanggal tengah dibatalkan). Dipakai KaryawanCutiPanel untuk
 //   menampilkan "Karyawan Cuti Bulan Ini" (menggantikan HariLiburPanel).
 export async function getTeamLeaveByYear(year, config = {}) {
   const requests = await api.get(`/api/cuti/calendar?year=${year}`, config);
@@ -265,35 +267,38 @@ export async function getTeamLeaveByYear(year, config = {}) {
 
       const rawStatus = item.status?.statusName || item.status;
 
-      // [BARU] Satu entri ringkas per pengajuan, dipakai KaryawanCutiPanel.
-      list.push({
-        id: item.id ?? `${item.employee?.fullName || 'karyawan'}-${cleanStart}`,
-        nama: item.employee?.fullName || 'Karyawan',
-        jenisCuti: item.leaveType?.name || 'Cuti',
-        status: statusLabel(rawStatus),
-        statusCode: statusCode(rawStatus),
-        startDate: cleanStart,
-        endDate: cleanEnd,
+      // Both the calendar cells and its employee list use active ranges only.
+      const { ranges } = getLeaveCancellationSummary({ ...item, totalDays: item.totalDays ?? 1 });
+      const splitIntoDays = ranges.length > 1;
+      if (ranges.length && !splitIntoDays) list.push({
+        id: item.leaveRequestId ?? item.id ?? `${item.employee?.fullName || 'karyawan'}-${cleanStart}`,
+        nama: item.employee?.fullName || 'Karyawan', jenisCuti: item.leaveType?.name || 'Cuti',
+        status: statusLabel(rawStatus), statusCode: statusCode(rawStatus),
+        startDate: ranges[0].start, endDate: ranges[ranges.length - 1].end, activeRanges: ranges,
       });
-
-      for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
-        if (date.getFullYear() !== Number(year)) continue;
-        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-        if ((item.cancellations || []).some(c => c.date === key)) continue;
-        (byDate[key] ??= []).push({
-          // [BARU] id & statusCode disamakan dengan `list` di atas, supaya
-          // KaryawanCutiPanel.jsx bisa dipakai ulang untuk daftar cuti PER
-          // TANGGAL (saat sebuah tanggal diklik di kalender), bukan cuma
-          // per bulan, tanpa perlu komponen terpisah.
-          id: item.id ?? `${item.employee?.fullName || 'karyawan'}-${cleanStart}`,
+      ranges.forEach(range => {
+        const entry = {
+          id: `${item.leaveRequestId ?? item.id ?? item.employee?.fullName ?? 'karyawan'}-${range.start}`,
+          leaveRequestId: item.leaveRequestId ?? item.id,
           nama: item.employee?.fullName || 'Karyawan',
           jenisCuti: item.leaveType?.name || 'Cuti',
           status: statusLabel(rawStatus),
           statusCode: statusCode(rawStatus),
-          startDate: cleanStart, // [BARU] rentang cuti utuh, supaya tab tanggal juga bisa menampilkan tanggal cuti
-          endDate: cleanEnd, // [BARU]
-        });
-      }
+          startDate: range.start,
+          endDate: range.end,
+        };
+        const rangeEnd = new Date(`${range.end}T00:00:00`);
+        for (let date = new Date(`${range.start}T00:00:00`); date <= rangeEnd; date.setDate(date.getDate() + 1)) {
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+          const dailyEntry = splitIntoDays ? { ...entry,
+            id: `${entry.leaveRequestId ?? entry.id}-${key}`, startDate: key, endDate: key } : entry;
+          // Keep consecutive dates in one range; split into daily rows only
+          // when a cancellation leaves a gap in the middle.
+          if (splitIntoDays) list.push(dailyEntry);
+          if (date.getFullYear() !== Number(year)) continue;
+          (byDate[key] ??= []).push(dailyEntry);
+        }
+      });
     });
 
   return { byDate, list };
@@ -362,6 +367,8 @@ export function mapApproval(item, employeeLookup = {}) {
     id: item.leaveRequestId || item.id,
     approvalProgressStatus,
     cancellations: item.cancellations || [],
+    activeLeaveDates: item.activeLeaveDates,
+    approvedAt: item.approvedAt || null,
     originalTotalDays: item.originalTotalDays,
     karyawan: {
       // [BARU] employeeId dari LeaveApprovalResponse.employeeId (backend) --
@@ -378,6 +385,7 @@ export function mapApproval(item, employeeLookup = {}) {
     // popup Detail Cuti (Form.jsx -> "Durasi Cuti") & ListSection.jsx.
     durasi: `${dateText(item.startDate)} - ${dateText(item.endDate)} (${dayText(item.originalTotalDays ?? totalDays)} Hari${sessionSuffix(item)})${item.cancellations?.length ? ` · Batal ${dayText(item.cancellations.reduce((sum, c) => sum + Number(c.days || 0), 0))} hari` : ""}`,
     startDate: item.startDate || null, // [BARU] untuk urutan tanggal cuti di Riwayat Cuti
+    endDate: item.endDate || null,
     totalDays,
     session: item.session ?? null,
     keterangan: item.reason || '-',
@@ -439,6 +447,7 @@ export function mapKaryawanLeave(item, employeeLookup = {}) {
     // pakai satu angka dummy yang sama untuk semua orang.
     employeeId: item.employee?.employeeId,
     cancellations: item.cancellations || [],
+    activeLeaveDates: item.activeLeaveDates,
     originalTotalDays: item.originalTotalDays,
     // [BARU] Dipakai utils/leaveBalanceTimeline.js untuk menghitung Sisa Cuti
     // per baris (urut waktu approval). deductsQuota false = jenis cuti yang
@@ -533,3 +542,9 @@ export const takeApprovalAction = async (id, action, note) => {
     sharedPendingApprovals = { promise: null, at: 0, token: null };
   }
 };
+
+export const getPendingCancellationOptions = (id) => api.get(`/api/cuti/${id}/pending-cancellation`);
+export const cancelPendingLeave = (id, reason) => api.post(`/api/cuti/${id}/cancel-pending`, { reason });
+
+export const getApprovedCancellationOptions = (id) => api.get(`/api/cuti/${id}/approved-cancellation`, { silent: true });
+export const cancelApprovedLeaveDates = (id, dates, reason) => api.post(`/api/cuti/${id}/cancel-approved-dates`, { dates, reason });
