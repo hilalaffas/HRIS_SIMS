@@ -224,7 +224,7 @@ const LeaveDetailModal = ({ selectedDetail, onClose, currentUserRole, onRefreshD
 
           {/* [UBAH] Alur approval: stepper progres berjenjang (sebelumnya 3 teks nama Leader/SPV/Manager).
               leaderName/spvName/managerName tetap dipakai sebagai cadangan di buildLeaveProgressSteps. */}
-          <ApprovalProgressStepper steps={progressSteps} />
+          <ApprovalProgressStepper steps={progressSteps} overallStatus={statusKey} />
 
           {/* [UBAH] Alasan dan Pekerjaan Tertunda berdampingan agar popup lebih pendek */}
           <div className={`form-cuti__duo${(pekerjaanTertunda || coverOleh) ? '' : ' form-cuti__duo--single'}`}>

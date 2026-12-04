@@ -282,13 +282,16 @@ public class DevLeaveHistoryService {
         // Satu tanggal (termasuk cuti setengah hari dan riwayat import 1 hari): apa adanya.
         // [UBAH] Riwayat import berentang (cuti > 1 hari) kini ikut dipecah per hari kerja.
         if (start.equals(end)) {
-            target.merge(start, total, BigDecimal::add);
+            if (!leave.cancelledOn(start)) target.merge(start, total, BigDecimal::add);
             return;
         }
 
-        List<LocalDate> workingDays = leaveService.listWorkingDays(start, end, holidays);
+        List<LocalDate> originalWorkingDays = leaveService.listWorkingDays(start, end, holidays);
+        List<LocalDate> workingDays = originalWorkingDays.stream().filter(day -> !leave.cancelledOn(day)).toList();
         if (workingDays.isEmpty()) {
-            target.merge(start, total, BigDecimal::add);
+            // Retain the legacy fallback only when no working dates existed;
+            // cancellation must never move usage back onto a cancelled date.
+            if (originalWorkingDays.isEmpty() && !leave.cancelledOn(start)) target.merge(start, total, BigDecimal::add);
             return;
         }
 

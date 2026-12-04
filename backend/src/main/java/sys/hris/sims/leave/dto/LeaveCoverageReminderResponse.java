@@ -21,4 +21,5 @@ public class LeaveCoverageReminderResponse {
     private LocalDate endDate;
     // Status berkas cuti yang di-cover ("PENDING"/"APPROVED").
     private String status;
+    private java.util.List<LocalDate> cancellations;
 }

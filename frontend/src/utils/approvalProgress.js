@@ -32,6 +32,7 @@ const captionFor = (state, actedAt) => {
   if (state === 'done') return withTime('Disetujui');
   if (state === 'rejected') return withTime('Ditolak');
   if (state === 'returned') return withTime('Dikembalikan');
+  if (state === 'cancelled') return 'Proses dihentikan';
   if (state === 'current') return 'Sedang meninjau';
   return 'Menunggu giliran';
 };
@@ -75,6 +76,7 @@ export function buildLeaveProgressSteps(detail) {
     if (action === 'APPROVED') state = 'done';
     else if (action === 'REJECTED') state = 'rejected';
     else if (action === 'RETURNED') state = 'returned';
+    else if (overall === 'CANCELLED') state = 'cancelled';
     else if (overall === 'PENDING' && !currentPlaced) {
       state = 'current'; // hanya approver pertama yang belum ACC yang sedang ditunggu
       currentPlaced = true;

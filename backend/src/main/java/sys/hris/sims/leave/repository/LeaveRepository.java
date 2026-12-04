@@ -16,6 +16,9 @@ public interface LeaveRepository extends JpaRepository<LeaveRequest, Long> {
     @Query("select l from LeaveRequest l where l.leaveRequestId=:id")
     java.util.Optional<LeaveRequest> findForCancellation(@Param("id") Long id);
 
+    @Query("select l.employee.employeeId from LeaveRequest l where l.leaveRequestId=:id")
+    java.util.Optional<Long> findOwnerId(@Param("id") Long id);
+
     List<LeaveRequest> findByEmployee_EmployeeId(Long employeeId);
     List<LeaveRequest> findByStatus_StatusId(Long statusId);
     List<LeaveRequest> findByLeaveType_LeaveTypeId(Long leaveTypeId);

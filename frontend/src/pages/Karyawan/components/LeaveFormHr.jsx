@@ -93,7 +93,11 @@ const SESSION_CODE_BY_LABEL = {
 // (LeaveService.isUrgentHalfDay()) tahu pengajuannya setengah hari, tapi
 // tidak match "PAGI"/"SIANG" di SESSION_LABELS (CutiService.js) -- jadi
 // tidak muncul teks "Sesi Pagi/Siang" yang salah di Riwayat/Approve.
-const URGENT_HALF_DAY_SESSION_CODE = 'HALF';
+const urgentSessionCode = (duration, fallbackLabel) => {
+  if (duration === 'Cuti Setengah Hari (Pagi)') return 'PAGI';
+  if (duration === 'Cuti Setengah Hari (Siang)') return 'SIANG';
+  return SESSION_CODE_BY_LABEL[fallbackLabel] || 'PAGI';
+};
 
 const initialFormState = {
   karyawanId: '',
@@ -243,7 +247,7 @@ const LeaveFormHr = ({ karyawanList, onSubmit }) => {
   // Setengah Hari" -- TAPI dropdown sesi Pagi/Siang TIDAK ikut ditampilkan
   // untuk Cuti Urgent (lihat isActualHalfDayType, dipakai khusus untuk itu).
   const isCutiUrgent = String(selectedLeaveType?.name || '').trim().toLowerCase() === 'cuti urgent';
-  const isUrgentHalfDay = isCutiUrgent && formData.urgentDurasi === 'Cuti Setengah Hari';
+  const isUrgentHalfDay = isCutiUrgent && formData.urgentDurasi !== 'Cuti Full Sehari';
   const isHalfDayLeave = isActualHalfDayType || isUrgentHalfDay;
   const selectedEmployeeGender = selectedKaryawan?.gender || selectedKaryawan?.jenisKelamin || '';
   const isFemale = isFemaleEmployee(selectedEmployeeGender);
@@ -363,12 +367,11 @@ const LeaveFormHr = ({ karyawanList, onSubmit }) => {
       pekerjaanTertunda: formData.pekerjaanTertunda,
       dicoverOleh: formData.dicoverOleh,
       // [BARU] Kirim kode sesi ("PAGI"/"SIANG") untuk Cuti Setengah Hari,
-      // atau kode netral "HALF" untuk Cuti Urgent setengah hari (tidak ada
-      // pilihan sesi jam) -- lihat URGENT_HALF_DAY_SESSION_CODE. Jenis
-      // cuti lain (termasuk Cuti Urgent full sehari) selalu null.
+      // Cuti Urgent setengah hari memakai sesi PAGI/SIANG agar absensi
+      // mengikuti pilihan karyawan; full sehari tetap null.
       session: isActualHalfDayType
         ? (SESSION_CODE_BY_LABEL[formData.durasiSesi] || 'PAGI')
-        : (isHalfDayLeave ? URGENT_HALF_DAY_SESSION_CODE : null),
+        : (isHalfDayLeave ? urgentSessionCode(formData.urgentDurasi, formData.durasiSesi) : null),
     };
 
     // [UBAH] Ringkasan tampilan popup. Baris "Karyawan" ikut ditampilkan
@@ -377,7 +380,9 @@ const LeaveFormHr = ({ karyawanList, onSubmit }) => {
     const summary = {
       employeeName: selectedKaryawan?.fullName,
       jenisCuti: selectedLeaveType?.name,
-      sessionLabel: isActualHalfDayType ? formData.durasiSesi : (isHalfDayLeave ? formData.urgentDurasi : ''),
+      sessionLabel: isUrgentHalfDay
+        ? formData.urgentDurasi.replace('Cuti ', '')
+        : (isActualHalfDayType ? formData.durasiSesi : ''),
       startDate: formData.startDate,
       endDate: formData.endDate,
       totalDays: jumlahHariCuti,
@@ -523,11 +528,7 @@ const LeaveFormHr = ({ karyawanList, onSubmit }) => {
           </div>
         </div>
 
-        {/* [BARU] Muncul hanya untuk "Cuti Urgent" -- pilih apakah
-            pengajuan urgent ini full sehari (perilaku lama, default) atau
-            setengah hari. Beda dengan "Cuti Setengah Hari" biasa, di sini
-            TIDAK ada dropdown sesi Pagi/Siang tambahan -- cukup dua opsi
-            ini saja. */}
+        {/* Pilih durasi cuti urgent, termasuk sesi pagi dan siang. */}
         {isCutiUrgent && (
           <div className="form-group_leaveFormHr">
             <label>DURASI CUTI URGENT *</label>
@@ -537,7 +538,8 @@ const LeaveFormHr = ({ karyawanList, onSubmit }) => {
               onChange={handleInputChange}
               options={[
                 { value: 'Cuti Full Sehari', label: 'Cuti Full Sehari' },
-                { value: 'Cuti Setengah Hari', label: 'Cuti Setengah Hari' },
+                { value: 'Cuti Setengah Hari (Pagi)', label: 'Cuti Setengah Hari Pagi (08.00 - 12.00)' },
+                { value: 'Cuti Setengah Hari (Siang)', label: 'Cuti Setengah Hari Siang (13.00 - 17.00)' },
               ]}
               placeholder="Pilih..."
               required

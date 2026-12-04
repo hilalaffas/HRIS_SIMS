@@ -114,7 +114,7 @@ function toLeaveItem(record, leaveDetails, isSupervisorRequester) {
     sortKey: toSortKey(record.submittedAt, record.rawDetail?.startDate),
     typeLabel: getLeaveTypeName(record.jenisCuti), // [BARU] kolom Jenis = jenis cuti yang dipilih
     // [UBAH] + rentang tanggal cuti, karena kolom Tanggal berisi tanggal pengajuan dikirim
-    detailText: withDetail(record.rawDetail?.reason, [record.stringTanggal, record.totalHari].filter(Boolean).join(', ')),
+    detailText: withDetail(record.rawDetail?.reason, [record.stringTanggal, record.cancellations?.length ? '' : record.totalHari].filter(Boolean).join(', ')),
     statusCode,
     statusLabel: model.badgeLabel,
     statusTone: model.tone,

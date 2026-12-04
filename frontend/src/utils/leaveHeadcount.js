@@ -101,8 +101,9 @@ export function buildLeaveHeadcount(leaves, range) {
 
     const from = start > range.from ? start : range.from;
     const to = end < range.to ? end : range.to;
+    const cancelledDates = new Set((leave.cancellations || []).map(item => item.date));
     for (let day = new Date(from); day <= to; day = addDays(day, 1)) {
-      if (isWeekend(day)) continue;
+      if (isWeekend(day) || cancelledDates.has(toIsoDate(day))) continue;
       buckets.get(bucketOf(day, granularity).key)?.employees.add(employeeKey);
       employeesInRange.add(employeeKey);
     }

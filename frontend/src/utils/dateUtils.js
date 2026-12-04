@@ -1,6 +1,19 @@
 // File: src/utils/dateUtils.js
 export const hariLiburNasional = [];
 
+// Tanggal awal pilihan kalender dashboard harus mengikuti tanggal lokal saat ini.
+export const getTodaySelectedDate = () => {
+  const today = new Date();
+  return {
+    day: today.getDate(),
+    month: today.getMonth(),
+    year: today.getFullYear(),
+    isCurrentMonth: true,
+    isToday: true,
+    agenda: '',
+  };
+};
+
 export const hitungBatasMinTanggal = (jumlahHariKerja, daftarHariLibur = []) => {
   let date = new Date();
   let sisaHari = jumlahHariKerja;

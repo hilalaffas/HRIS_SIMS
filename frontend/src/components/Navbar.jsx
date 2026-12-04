@@ -25,6 +25,7 @@ const TEXT_KEY_BY_TYPE = {
   returned: 'notif.text.returned',
   rejected: 'notif.text.rejected',
   'leave-approval': 'notif.text.leaveApproval',
+  'leave-cancelled': 'notif.text.leaveCancelled',
   'password-reset': 'notif.text.passwordReset',
   'sick-approved': 'notif.text.sickApproved',
   'sick-rejected': 'notif.text.sickRejected',
@@ -108,11 +109,13 @@ export default function Navbar({ toggleSidebar, user }) {
       case 'rejected':
       case 'returned':
       case 'step-approved':
+      case 'leave-cancelled':
       case 'leave-approval': {
         textParams.leave = params.leaveType || t('notif.defaultLeaveType');
-        if (notification.type === 'leave-approval') {
+        if (notification.type === 'leave-approval' || notification.type === 'leave-cancelled') {
           textParams.name = params.requesterName || t('notif.defaultRequester');
         }
+        if (notification.type === 'leave-cancelled') textParams.reason = params.reason || '-';
         // [UBAH] sebelumnya hanya 'step-approved'; kini juga 'returned' & 'rejected' yang punya nama pemroses
         const showsActor = notification.type === 'step-approved'
           || (ACTOR_TEXT_KEY_BY_TYPE[notification.type] && params.actorName);
@@ -123,6 +126,11 @@ export default function Navbar({ toggleSidebar, user }) {
         }
         if (params.startDate && params.endDate) {
           dateLine = `${formatDate(`${params.startDate}T00:00:00`, LEAVE_DATE_FORMAT)} - ${formatDate(`${params.endDate}T00:00:00`, LEAVE_DATE_FORMAT)}`;
+        }
+        if (notification.type === 'leave-cancelled' && params.cancelledDates?.length) {
+          const cancelled = [...params.cancelledDates].sort();
+          dateLine = `Cuti yang dibatalkan: ${formatDate(`${cancelled[0]}T00:00:00`, LEAVE_DATE_FORMAT)}`
+            + (cancelled.length > 1 ? ` – ${formatDate(`${cancelled.at(-1)}T00:00:00`, LEAVE_DATE_FORMAT)}` : '');
         }
         break;
       }
@@ -141,7 +149,8 @@ export default function Navbar({ toggleSidebar, user }) {
     }
 
     // [UBAH] returned/rejected memakai teks "oleh <nama>" bila nama pemroses tersedia
-    const textKey = (params.actorName && ACTOR_TEXT_KEY_BY_TYPE[notification.type])
+    const textKey = (notification.type === 'leave-cancelled' && params.partialCancellation ? 'notif.text.leavePartiallyCancelled' : null)
+      || (params.actorName && ACTOR_TEXT_KEY_BY_TYPE[notification.type])
       || TEXT_KEY_BY_TYPE[notification.type];
     return {
       ...notification,
@@ -371,7 +380,7 @@ export default function Navbar({ toggleSidebar, user }) {
                             <path d="M8 12l3 3 5-5" stroke="#14b8a6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                           </svg>
                         )}
-                        {(notif.type === 'rejected' || notif.type === 'sick-rejected') && (
+                        {(notif.type === 'rejected' || notif.type === 'sick-rejected' || notif.type === 'leave-cancelled') && (
                           <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
                             <circle cx="12" cy="12" r="10" stroke="#ef4444" strokeWidth="2" fill="none"/>
                             <path d="M8.5 8.5l7 7m0-7l-7 7" stroke="#ef4444" strokeWidth="2" strokeLinecap="round"/>

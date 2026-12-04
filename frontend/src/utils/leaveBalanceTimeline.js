@@ -58,8 +58,15 @@ export const buildLeaveBalanceTimeline = (leaveList, currentBalanceByEmployeeId 
     // after a newer approval also restore that row's historical balance correctly.
     const events = approvedLeaves.flatMap(leave => {
       const cancellations = leave.cancellations || [];
-      const refundedDays = cancellations.reduce((sum, c) => sum + Number(c.days || 0), 0);
-      const originalDays = Number(leave.originalTotalDays ?? (Number(leave.totalDays || 0) + refundedDays));
+      const cancelledBeforeApproval = leave.statusBerkas === 'DIBATALKAN' && !leave.approvedAt
+        && !cancellations.some(c => Number(c.returnedQuotaDays || 0) > 0 || Number(c.returnedManualDays || 0) > 0);
+      if (cancelledBeforeApproval) {
+        // Record the balance at cancellation time without inventing a debit/refund.
+        return (cancellations.length ? cancellations.map(c => c.cancelledAt) : [leave.submittedAt])
+          .map((at, index) => ({ leave, at, order: index, delta: 0 }));
+      }
+      const refundedDays = cancellations.reduce((sum, c) => sum + Number(c.returnedQuotaDays ?? c.days ?? 0), 0);
+      const originalDays = Number(leave.totalDays || 0) + refundedDays;
       return [
         { leave, at: leave.approvedAt, order: 0, delta: leave.deductsQuota ? -originalDays : 0 },
         ...cancellations.map((c, index) => ({ leave, at: c.cancelledAt, order: index + 1,

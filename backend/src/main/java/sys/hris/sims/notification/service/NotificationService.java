@@ -37,6 +37,7 @@ public class NotificationService {
     public static final String TYPE_LEAVE_STEP_APPROVED = "step-approved";
     public static final String TYPE_LEAVE_RETURNED = "returned";
     public static final String TYPE_LEAVE_REJECTED = "rejected";
+    public static final String TYPE_LEAVE_CANCELLED = "leave-cancelled";
     public static final String TYPE_LEAVE_APPROVAL = "leave-approval";
     public static final String TYPE_PASSWORD_RESET = "password-reset";
     public static final String TYPE_SICK_APPROVED = "sick-approved";

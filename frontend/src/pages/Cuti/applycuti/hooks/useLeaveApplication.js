@@ -68,15 +68,11 @@ const SESSION_LABEL_BY_CODE = {
   SIANG: 'Setengah Hari (Siang)',
 };
 const DEFAULT_SESSION_LABEL = 'Setengah Hari (Pagi)';
-// [BARU] Cuti Urgent setengah hari TIDAK punya dropdown sesi Pagi/Siang
-// (beda dengan "Cuti Setengah Hari" biasa) -- backend cuma perlu tahu
-// bahwa request ini setengah hari lewat kolom `session` yang sudah ada
-// (LeaveService.isUrgentHalfDay() cuma mengecek session terisi/tidak,
-// nilainya sendiri diabaikan untuk kombinasi ini). Dipakai kode netral
-// "HALF" (bukan "PAGI"/"SIANG") supaya sessionLabel()/sessionSuffix() di
-// CutiService.js TIDAK ikut menampilkan teks "Sesi Pagi/Siang" yang salah
-// di Riwayat/Approve, karena user memang tidak pernah memilih sesi jam.
-const URGENT_HALF_DAY_SESSION_CODE = 'HALF';
+const urgentSessionCode = (duration, fallbackLabel) => {
+  if (duration === 'Cuti Setengah Hari (Pagi)') return 'PAGI';
+  if (duration === 'Cuti Setengah Hari (Siang)') return 'SIANG';
+  return SESSION_CODE_BY_LABEL[fallbackLabel] || 'PAGI';
+};
 // [BARU] Batas Cuti Meninggal: maksimal 2 hari kerja (lihat handleSubmit &
 // LeaveTypeDateSection.jsx untuk validasi tanggal + info alert-nya).
 const BEREAVEMENT_MAX_DAYS = 2;
@@ -101,11 +97,11 @@ const isDateBooked = (dateStr, bookedDates) => bookedDates instanceof Set && boo
 // "DURASI CUTI URGENT" (LeaveTypeDateSection.jsx). Helper ini dipakai di
 // beberapa tempat (jumlahHariCuti, handleSubmit) supaya definisinya satu
 // sumber kebenaran: true kalau jenis cuti "Cuti Setengah Hari", ATAU
-// "Cuti Urgent" dengan urgentDurasi = "Cuti Setengah Hari".
+// "Cuti Urgent" dengan durasi selain full sehari.
 const resolveIsHalfDayLeave = (jenisCuti, urgentDurasi) => {
   const normalized = String(jenisCuti || '').trim().toLowerCase();
   if (normalized === 'cuti setengah hari') return true;
-  return normalized === 'cuti urgent' && urgentDurasi === 'Cuti Setengah Hari';
+  return normalized === 'cuti urgent' && urgentDurasi !== 'Cuti Full Sehari';
 };
 
 const countWorkingDays = (startDate, endDate, holidayDates, jenisCuti, isFemale = false, bookedDates = new Set(), isHalfDayOverride = false) => {
@@ -257,7 +253,7 @@ export default function useLeaveApplication(user, { notify = (message) => window
           date.setDate(date.getDate() + 1)
         ) {
           const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-          dates.add(key);
+          if (!(record.cancellations || []).some(c => c.date === key)) dates.add(key);
         }
       });
     return dates;
@@ -515,9 +511,8 @@ export default function useLeaveApplication(user, { notify = (message) => window
     // Hari -- jenis cuti lain selalu null, konsisten dengan komentar
     // backend "diabaikan untuk jenis cuti selain setengah hari".
     // [BARU] Kirim kode sesi ("PAGI"/"SIANG") untuk Cuti Setengah Hari, atau
-    // kode netral "HALF" untuk Cuti Urgent setengah hari (tidak ada pilihan
-    // sesi jam) -- lihat URGENT_HALF_DAY_SESSION_CODE. Jenis cuti lain
-    // (termasuk Cuti Urgent full sehari) selalu null.
+    // Cuti Urgent setengah hari juga mengirim sesi PAGI/SIANG agar absensi
+    // memakai batas sesi yang dipilih. Full sehari tetap null.
     const payload = {
       leaveTypeId: type.leaveTypeId,
       startDate,
@@ -527,7 +522,7 @@ export default function useLeaveApplication(user, { notify = (message) => window
       coveredBy,
       session: isActualHalfDayType
         ? (SESSION_CODE_BY_LABEL[durasiSesi] || 'PAGI')
-        : (isHalfDayLeave ? URGENT_HALF_DAY_SESSION_CODE : null),
+        : (isHalfDayLeave ? urgentSessionCode(urgentDurasi, durasiSesi) : null),
       leaderEmployeeId: isHrdRequester || !needsLeader ? null : toApproverId(leaderEmployeeId), // [UBAH] "-" = null
       spvEmployeeId: isHrdRequester || !needsSpv ? null : toApproverId(spvEmployeeId), // [UBAH] "-" = null
       managerEmployeeId: isHrdRequester || !managerEmployeeId ? null : Number(managerEmployeeId),
@@ -538,7 +533,9 @@ export default function useLeaveApplication(user, { notify = (message) => window
     // employeeLookup (map employeeId -> nama lengkap).
     const summary = {
       jenisCuti,
-      sessionLabel: isActualHalfDayType ? durasiSesi : (isHalfDayLeave ? urgentDurasi : ''),
+      sessionLabel: isHalfDayLeave && String(jenisCuti).trim().toLowerCase() === 'cuti urgent'
+        ? urgentDurasi.replace('Cuti ', '')
+        : (isActualHalfDayType ? durasiSesi : ''),
       startDate,
       endDate,
       totalDays: jumlahHariCuti,
@@ -631,6 +628,16 @@ export default function useLeaveApplication(user, { notify = (message) => window
     }
   }
 
+  async function handleLeaveCancellationSaved() {
+    window.dispatchEvent(new Event('sims:leave-changed'));
+    const id = selectedDetail?.id;
+    await load();
+    if (id) {
+      const detail = mapApproval(await getMyLeaveDetail(id), employeeLookup);
+      setSelectedDetail(detail);
+    }
+  }
+
   // [UBAH] Sekarang menerima parameter opsional ke-2 `{ scrollToForm,
   // showReminder }`, default keduanya TRUE -- artinya dipanggil tanpa opsi
   // (seperti tombol "Edit" di LeaveHistory.jsx) perilakunya PERSIS SAMA
@@ -670,12 +677,11 @@ export default function useLeaveApplication(user, { notify = (message) => window
     // "Pagi" walau pengajuan aslinya sesi "Siang".
     setDurasiSesi(SESSION_LABEL_BY_CODE[listSnapshot.session] || DEFAULT_SESSION_LABEL);
     // [BARU] Kembalikan dropdown "DURASI CUTI URGENT" ke "Cuti Setengah
-    // Hari" kalau pengajuan asli adalah Cuti Urgent dengan sesi tersimpan
-    // (PAGI/SIANG), selain itu default "Cuti Full Sehari".
+    // Hari dengan sesi pagi/siang yang tersimpan, selain itu full sehari.
     const editedJenisCuti = listSnapshot.jenisCuti || item.jenisCuti;
     setUrgentDurasi(
       String(editedJenisCuti || '').trim().toLowerCase() === 'cuti urgent' && listSnapshot.session
-        ? 'Cuti Setengah Hari'
+        ? (listSnapshot.session === 'SIANG' ? 'Cuti Setengah Hari (Siang)' : 'Cuti Setengah Hari (Pagi)')
         : 'Cuti Full Sehari'
     );
     setStartDate(listSnapshot.startDate || todayStr);
@@ -787,6 +793,7 @@ export default function useLeaveApplication(user, { notify = (message) => window
     handleCancelConfirm,
     selectedDetail,
     handleOpenDetail,
+    handleLeaveCancellationSaved,
     handleEditKembali,
     handleEditInModal,
     handleCloseDetailModal,

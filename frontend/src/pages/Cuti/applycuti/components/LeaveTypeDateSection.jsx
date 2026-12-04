@@ -1,3 +1,4 @@
+import { hasActiveLeaveOverlap } from '../../../../utils/leaveCancellation.js';
 import React, { useState, useEffect, useRef } from 'react';
 import Dropdown from '../../../../components/Dropdown';
 import './LeaveForm.css';
@@ -123,11 +124,10 @@ const LeaveTypeDateSection = ({
   // "DURASI CUTI URGENT" (lihat render di bawah). isHalfDayLeave jadi juga
   // true untuk kombinasi ini, supaya perilakunya (klem tanggal SAMPAI =
   // tanggal DARI, durasi 0,5 hari) otomatis sama seperti jenis cuti
-  // "Cuti Setengah Hari" -- TAPI dropdown sesi Pagi/Siang TIDAK ikut
-  // ditampilkan untuk Cuti Urgent (lihat isActualHalfDayType di bawah,
-  // dipakai khusus untuk itu).
+  // "Cuti Setengah Hari". Pilihan sesi urgent berada langsung di dropdown
+  // durasi cuti urgent.
   const isCutiUrgent = normalizedLeaveType === 'cuti urgent';
-  const isUrgentHalfDay = isCutiUrgent && urgentDurasi === 'Cuti Setengah Hari';
+  const isUrgentHalfDay = isCutiUrgent && urgentDurasi !== 'Cuti Full Sehari';
   const isActualHalfDayType = normalizedLeaveType === 'cuti setengah hari';
   const isHalfDayLeave = isActualHalfDayType || isUrgentHalfDay;
   // [BARU/FIX] Deteksi apakah rentang tanggal yang dipilih tumpang tindih
@@ -227,7 +227,7 @@ const LeaveTypeDateSection = ({
       const itemStart = String(item?.startDate || '').split('T')[0];
       const itemEnd = String(item?.endDate || '').split('T')[0];
       if (!itemStart || !itemEnd) return false;
-      return startDate <= itemEnd && endDate >= itemStart;
+      return hasActiveLeaveOverlap(item, startDate, endDate);
     });
   })();
 
@@ -297,10 +297,7 @@ const LeaveTypeDateSection = ({
         />
       </div>
 
-      {/* [BARU] Muncul hanya untuk "Cuti Urgent" -- pilih apakah pengajuan
-          urgent ini full sehari (perilaku lama, default) atau setengah
-          hari. Beda dengan "Cuti Setengah Hari" biasa, di sini TIDAK ada
-          dropdown sesi Pagi/Siang tambahan -- cukup dua opsi ini saja. */}
+      {/* Pilih durasi cuti urgent, termasuk sesi pagi dan siang. */}
       {isCutiUrgent && (
         <div className="form-group">
           <label className="form-label">DURASI CUTI URGENT *</label>
@@ -310,7 +307,8 @@ const LeaveTypeDateSection = ({
             onChange={(e) => setUrgentDurasi(e.target.value)}
             options={[
               { value: 'Cuti Full Sehari', label: 'Cuti Full Sehari' },
-              { value: 'Cuti Setengah Hari', label: 'Cuti Setengah Hari' },
+              { value: 'Cuti Setengah Hari (Pagi)', label: 'Cuti Setengah Hari Pagi (08.00 - 12.00)' },
+              { value: 'Cuti Setengah Hari (Siang)', label: 'Cuti Setengah Hari Siang (13.00 - 17.00)' },
             ]}
           />
         </div>

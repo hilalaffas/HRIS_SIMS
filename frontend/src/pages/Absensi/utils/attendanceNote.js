@@ -154,7 +154,7 @@ export function resolveNoteMeta(row, options = {}) {
   const document = row.document ? resolveDocumentNotice(row.document) : null;
   return {
     ...meta,
-    notices: [meta.notice, document?.notice].filter(Boolean),
+    notices: [meta.notice, document?.notice, row.leaveCancelled ? { tone: 'warning', icon: 'alert', label: 'BATAL CUTI' } : null].filter(Boolean),
     actions: [meta.action, document?.action].filter(Boolean),
   };
 }

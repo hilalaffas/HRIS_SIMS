@@ -16,7 +16,7 @@ public record LeaveRecordResponse(
         LocalDateTime submittedAt, LocalDateTime approvedAt, LocalDateTime returnedAt,
         String reviewNote, String reason, String pendingWork, String coveredBy, Boolean importedHistory,
         Long leaderEmployeeId, Long spvEmployeeId, Long managerEmployeeId, Long hrdEmployeeId,
-        List<LeaveDayCancellation> cancellations) {
+        List<LeaveDayCancellation> cancellations, List<LocalDate> activeLeaveDates) {
 
     public record EmployeeInfo(Long employeeId, String fullName, String nikKaryawan) {
         static EmployeeInfo from(Employee employee) {
@@ -28,6 +28,10 @@ public record LeaveRecordResponse(
     public record TypeInfo(Long leaveTypeId, String name, Boolean deductsAnnualQuota, Boolean forfeiture) {}
 
     public static LeaveRecordResponse from(LeaveRequest leave) {
+        return from(leave, null);
+    }
+
+    public static LeaveRecordResponse from(LeaveRequest leave, List<LocalDate> activeLeaveDates) {
         var status = leave.getStatus();
         var type = leave.getLeaveType();
         return new LeaveRecordResponse(leave.getLeaveRequestId(), EmployeeInfo.from(leave.getEmployee()),
@@ -39,6 +43,6 @@ public record LeaveRecordResponse(
                 leave.getSubmittedAt(), leave.getApprovedAt(), leave.getReturnedAt(), leave.getReviewNote(),
                 leave.getReason(), leave.getPendingWork(), leave.getCoveredBy(), leave.getImportedHistory(),
                 leave.getLeaderEmployeeId(), leave.getSpvEmployeeId(), leave.getManagerEmployeeId(),
-                leave.getHrdEmployeeId(), List.copyOf(leave.getCancellations()));
+                leave.getHrdEmployeeId(), List.copyOf(leave.getCancellations()), activeLeaveDates);
     }
 }

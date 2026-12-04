@@ -1,3 +1,4 @@
+import { fullyCancelledLeaveLabel } from './leaveCancellation';
 import { medicalDocumentStatus } from './medicalDocumentStatus';
 // src/utils/approvalCardModels.js
 //
@@ -144,8 +145,8 @@ export function buildLeaveCardModel(item, detail, { isLatest = false, isSupervis
     hint = `Dikembalikan oleh ${actedByLabel}.${actedNote} Klik Aksi untuk memperbaiki dan mengirim ulang.`;
   }
 
-  if (overall === 'CANCELLED') { tone='info'; badgeLabel='Batal Cuti'; hint='Cuti dibatalkan. Riwayat persetujuan tetap tersimpan.'; }
-  else if (item.cancellations?.length) { badgeLabel='Disetujui · Sebagian Dibatalkan'; hint='Sebagian tanggal cuti dibatalkan. Tanggal lainnya tetap berlaku.'; }
+  if (overall === 'CANCELLED') { tone='danger'; badgeLabel=fullyCancelledLeaveLabel(item); hint='Cuti dibatalkan. Riwayat persetujuan tetap tersimpan.'; }
+  else if (item.cancellations?.length) { badgeLabel='Disetujui - Batal Cuti Sebagian'; hint='Sebagian tanggal cuti dibatalkan. Tanggal lainnya tetap berlaku.'; }
   const rawDetail = item.rawDetail || {};
   return {
     tone,

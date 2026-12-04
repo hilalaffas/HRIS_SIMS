@@ -1,4 +1,5 @@
 import MobileRecords from '../../../components/MobileRecords';
+import { getLeaveCancellationSummary, fullyCancelledLeaveLabel } from '../../../utils/leaveCancellation';
 import React, { useMemo, useState } from 'react';
 import './LeaveListHr.css';
 import FilterStatusDropdown from './FilterStatusDropdown'; // Pastikan path ini benar di project Anda
@@ -22,7 +23,7 @@ const STATUS_BADGE_CLASS = {
   DISETUJUI: "statusBadge--green_leaveListHr",
   DIKEMBALIKAN: "statusBadge--amber_leaveListHr",
   DITOLAK: "statusBadge--rose_leaveListHr",
-  DIBATALKAN: "statusBadge--amber_leaveListHr",
+  DIBATALKAN: "statusBadge--rose_leaveListHr",
 };
 
 const STATUS_BADGE_LABEL = {
@@ -146,7 +147,9 @@ const LeaveListHr = ({ data, balanceAfterByLeaveId = {}, onOpenDetail, currentUs
         return value === undefined || value === null ? null : Number(value);
       }
       case "status":
-        return STATUS_BADGE_LABEL[item.statusBerkas];
+        return getLeaveCancellationSummary(item).partial
+          ? "Disetujui - Batal Cuti Sebagian"
+          : (item.statusBerkas === "DIBATALKAN" ? fullyCancelledLeaveLabel(item) : STATUS_BADGE_LABEL[item.statusBerkas]);
       default:
         return null;
     }
@@ -311,6 +314,7 @@ const LeaveListHr = ({ data, balanceAfterByLeaveId = {}, onOpenDetail, currentUs
             const sisaHari = balanceAfterByLeaveId[item.id];
             const hasSisaHari = sisaHari !== undefined && sisaHari !== null;
             const isDitolak = item.statusBerkas === 'DITOLAK';
+            const partiallyCancelled = getLeaveCancellationSummary(item).partial;
 
             return (
               <div className="leaveList__row_leaveListHr" key={item.id}>
@@ -328,8 +332,8 @@ const LeaveListHr = ({ data, balanceAfterByLeaveId = {}, onOpenDetail, currentUs
                   </span>
                 </div>
                 <div className="leaveList__colStatus_leaveListHr">
-                  <span className={`statusBadge_leaveListHr ${STATUS_BADGE_CLASS[item.statusBerkas]}`}>
-                    {STATUS_BADGE_LABEL[item.statusBerkas]}
+                  <span className={`statusBadge_leaveListHr ${partiallyCancelled ? STATUS_BADGE_CLASS.DIKEMBALIKAN : STATUS_BADGE_CLASS[item.statusBerkas]}`}>
+                    {partiallyCancelled ? "Disetujui - Batal Cuti Sebagian" : (item.statusBerkas === "DIBATALKAN" ? fullyCancelledLeaveLabel(item) : STATUS_BADGE_LABEL[item.statusBerkas])}
                   </span>
                 </div>
                 <div className="leaveList__colLog_leaveListHr">

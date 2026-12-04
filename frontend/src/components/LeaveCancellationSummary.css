@@ -1,0 +1,13 @@
+.leave-cancellation-status { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; line-height: 1.5; color: var(--dk-text-amber, #986100); }
+.leave-cancellation-compact { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; color: var(--dk-text-3, #64748b); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.leave-cancellation-red { color: var(--dk-text-red, #be123c); }
+.leave-cancellation-green { color: var(--dk-text-green, #047857); }
+.leave-cancellation-summary { display: grid; gap: 14px; margin: 16px 0; color: var(--dk-text, #172d25); font-size: 13px; line-height: 1.5; }
+.leave-cancellation-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 12px 0; border-top: 1px solid var(--dk-border, #e2e8f0); border-bottom: 1px solid var(--dk-border, #e2e8f0); }
+.leave-cancellation-counts dt, .leave-cancellation-label { display: block; margin-bottom: 5px; color: var(--dk-text-3, #64748b); font-size: 11px; font-weight: 700; }
+.leave-cancellation-counts dd { margin: 0; font-size: 16px; font-weight: 700; }
+.leave-cancellation-dates { display: flex; flex-wrap: wrap; gap: 6px; }
+.leave-cancellation-date { padding: 7px 10px; border-radius: 7px; background: var(--dk-tint-green, #ecfdf5); color: var(--dk-text-green, #047857); font-size: 12px; }
+.leave-cancellation-date.is-cancelled { background: var(--dk-tint-red, #fff1f2); color: var(--dk-text-red, #be123c); }
+.leave-cancellation-reason { border-left: 3px solid var(--dk-text-red, #be123c); padding: 10px 12px; background: var(--dk-bg-subtle, #f8fafc); border-radius: 0 7px 7px 0; overflow-wrap: anywhere; }
+.leave-cancellation-reason p { margin: 5px 0 0; }

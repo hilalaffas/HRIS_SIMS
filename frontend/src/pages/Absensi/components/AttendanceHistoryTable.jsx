@@ -56,7 +56,7 @@ import { buildHolidayMap, toHolidayList } from '../../../utils/holidayMap'; // [
 import { formatRegularHours, resolveRegularDay } from '../../../utils/regularSchedule'; // [BARU]
 import { getHolidaysByMonth } from '../../../services/holidayService';
 import { getRiwayatByUser } from '../../../services/CutiService'; // [BARU] cuti disetujui
-import { attachApprovedLeave, filterApprovedLeaves } from '../utils/approvedLeave'; // [BARU]
+import { attachApprovedLeave } from '../utils/approvedLeave';
 
 // [BARU] Definisi kolom: `value` = nilai yang dipakai untuk sort. Nilai kosong
 // (null / '' / '-') selalu ditaruh paling bawah.
@@ -119,6 +119,7 @@ function MobileAttendanceHistory({ rows, columns, sort, onSort, corrections, onU
                 {/Tidak Absen Pulang/i.test(row.noteDetail || '') && (
                   <strong className="abs-mobile-status abs-mobile-status--absen">TIDAK ABSEN PULANG</strong>
                 )}
+                {row.leaveCancelled && <span className="abs-mobile-status abs-mobile-status--menunggu">BATAL CUTI</span>}
               </div>
             </header>
             <p className="abs-mobile-shift"><span>Jadwal:</span> {row.shift || '-'}</p>
@@ -164,16 +165,16 @@ export default function AttendanceHistoryTable({ records, overtimeRecords = [], 
   const [regularSchedule, setRegularSchedule] = useState(null); // [BARU] jam kerja divisi Regular
   const [scheduleLoaded, setScheduleLoaded] = useState(false);
   const [holidaysByDate, setHolidaysByDate] = useState(LOCAL_HOLIDAYS_2026);
-  const [approvedLeaves, setApprovedLeaves] = useState([]); // [BARU] cuti disetujui milik sendiri
+  const [approvedLeaves, setApprovedLeaves] = useState([]); // Termasuk riwayat batal untuk keterangan per tanggal.
 
-  // [BARU] Cuti disetujui dimuat sekali; gagal memuat = tabel tetap tampil tanpa tempelan cuti.
+  // Muat juga pembatalan; segarkan saat data absensi dimuat ulang (termasuk setelah batal cuti hari ini).
   useEffect(() => {
     let active = true;
     getRiwayatByUser({ silent: true })
-      .then((leaves) => { if (active) setApprovedLeaves(filterApprovedLeaves(leaves)); })
+      .then((leaves) => { if (active) setApprovedLeaves(leaves || []); })
       .catch(() => { if (active) setApprovedLeaves([]); });
     return () => { active = false; };
-  }, []);
+  }, [records]);
 
   useEffect(() => {
     let active = true;

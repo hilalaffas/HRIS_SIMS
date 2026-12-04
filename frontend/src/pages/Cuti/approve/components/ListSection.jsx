@@ -1,4 +1,5 @@
 import MobileRecords from '../../../../components/MobileRecords';
+import { getLeaveCancellationSummary, fullyCancelledLeaveLabel } from '../../../../utils/leaveCancellation';
   import React, { useMemo, useState } from 'react';
   import './ListSection.css';
   import FilterStatusDropdown from './FilterStatusDropdown';
@@ -31,7 +32,7 @@ import MobileRecords from '../../../../components/MobileRecords';
     DISETUJUI: "statusBadge--green",
     DIKEMBALIKAN: "statusBadge--amber",
     DITOLAK: "statusBadge--rose",
-    DIBATALKAN: "statusBadge--amber",
+    DIBATALKAN: "statusBadge--rose",
   };
 
   const STATUS_BADGE_LABEL = {
@@ -83,6 +84,7 @@ import MobileRecords from '../../../../components/MobileRecords';
             </div>
 
             {filteredData.map((item) => {
+              const partiallyCancelled = getLeaveCancellationSummary(item).partial;
               return (
                 <div className="leaveList__row" role="row" key={item.id}>
                   <div role="cell">
@@ -106,8 +108,8 @@ import MobileRecords from '../../../../components/MobileRecords';
                   </div>
 
                   <div role="cell" className="leaveList__colStatus">
-                    <span className={`statusBadge ${STATUS_BADGE_CLASS[item.statusBerkas]}`}>
-                      {STATUS_BADGE_LABEL[item.statusBerkas]}
+                    <span className={`statusBadge ${partiallyCancelled ? STATUS_BADGE_CLASS.DIKEMBALIKAN : STATUS_BADGE_CLASS[item.statusBerkas]}`}>
+                      {partiallyCancelled ? "Disetujui - Batal Cuti Sebagian" : (item.statusBerkas === "DIBATALKAN" ? fullyCancelledLeaveLabel(item) : STATUS_BADGE_LABEL[item.statusBerkas])}
                     </span>
                   </div>
 

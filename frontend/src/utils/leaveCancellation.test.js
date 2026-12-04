@@ -25,9 +25,17 @@ test('report frees only cancelled day; remaining approved date still counts as l
   assert.equal(report.rows.find(r=>r.date==='2026-11-23').status,'CUTI');
   assert.equal(report.summary.leave,1);
 });
-test('fully cancelled leave stays in history with final Batal Cuti instead of pending approval', () => {
+// [UBAH] Fixture ini = cuti yang SUDAH disetujui (kuota dikembalikan 1 hari) lalu dibatalkan seluruhnya,
+// sehingga labelnya kini "Disetujui - Batal Cuti Keseluruhan" (lihat fullyCancelledLeaveLabel).
+test('fully cancelled approved leave stays in history as Disetujui - Batal Cuti Keseluruhan instead of pending approval', () => {
   const item=mapMyLeave({leaveRequestId:1,status:{statusName:'CANCELLED'},leaveType:{name:'Cuti tahunan'},totalDays:0,originalTotalDays:1,startDate:event.date,endDate:event.date,cancellations:[event]});
-  assert.equal(item.status,'Batal Cuti'); assert.equal(buildLeaveCardModel(item).badgeLabel,'Batal Cuti'); assert.match(item.totalHari,/Batal Cuti/);
+  assert.equal(item.status,'Batal Cuti'); assert.equal(buildLeaveCardModel(item).badgeLabel,'Disetujui - Batal Cuti Keseluruhan'); assert.match(item.totalHari,/Batal Cuti/);
+});
+// [BARU] Cuti yang dibatalkan saat MASIH diproses (belum pernah disetujui, tidak ada kuota dikembalikan) tetap berlabel "Batal Cuti".
+test('leave cancelled while still pending keeps the plain Batal Cuti label', () => {
+  const pendingCancel={...event,returnedQuotaDays:0,returnedManualDays:0};
+  const item=mapMyLeave({leaveRequestId:2,status:{statusName:'CANCELLED'},leaveType:{name:'Cuti tahunan'},totalDays:0,originalTotalDays:1,startDate:event.date,endDate:event.date,cancellations:[pendingCancel]});
+  assert.equal(buildLeaveCardModel(item).badgeLabel,'Batal Cuti');
 });
 test('half-day work uses server session for checkout and required duration', () => {
   const leave=toDisplayLeaveToday({mode:'HALF_AFTERNOON',workDate:event.date,workStart:'2026-11-20T08:00:00',workEnd:'2026-11-20T12:00:00',requiredMinutes:240});
