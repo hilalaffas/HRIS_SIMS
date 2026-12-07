@@ -182,8 +182,10 @@ const LeaveFormHr = ({ karyawanList, onSubmit }) => {
           const start = String(record.startDate || '').split('T')[0];
           const end = String(record.endDate || '').split('T')[0];
           if (!start || !end) return;
+          const cancelledDates = new Set((record.cancellations || []).map(item => item.date));
           for (const date = new Date(`${start}T00:00:00`); date <= new Date(`${end}T00:00:00`); date.setDate(date.getDate() + 1)) {
-            dates.add(toDateKey(date.getFullYear(), date.getMonth(), date.getDate()));
+            const key = toDateKey(date.getFullYear(), date.getMonth(), date.getDate());
+            if (!cancelledDates.has(key)) dates.add(key);
           }
         });
         if (!cancelled) setBookedDates(dates);
