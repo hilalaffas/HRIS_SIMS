@@ -43,6 +43,11 @@ public class SecurityConfig {
             "DEV"
     };
 
+    // Akses pengelolaan berita juga tersedia untuk SPV dan Manager.
+    private static final String[] NEWS_MANAGEMENT_ROLES = {
+            "ADMIN", "HRD_ADMIN", "SUPER_ADMIN", "DEV", "SPV", "MANAGER"
+    };
+
     // [UBAH] + HRD_KARYAWAN: approver pengajuan baru adalah HRD (HRD_ADMIN & HRD_KARYAWAN).
     // LEADER/SPV/MANAGER dipertahankan HANYA agar pengajuan lama yang masih PENDING bisa selesai;
     // siapa yang boleh memutuskan tetap dicek per pengajuan di service (harus ditugaskan sebagai approver).
@@ -591,12 +596,12 @@ public class SecurityConfig {
                         // berakhir yang belum semestinya dilihat karyawan
                         // biasa, dan /upload-image cuma dipakai form buat
                         // pengumuman.
-                        .requestMatchers(HttpMethod.GET, "/api/news/all").hasAnyRole(ADMIN_ROLES)
-                        .requestMatchers(HttpMethod.POST, "/api/news/upload-image").hasAnyRole(ADMIN_ROLES)
+                        .requestMatchers(HttpMethod.GET, "/api/news/all").hasAnyRole(NEWS_MANAGEMENT_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/api/news/upload-image").hasAnyRole(NEWS_MANAGEMENT_ROLES)
                         .requestMatchers(HttpMethod.GET, "/api/news/**").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/news").hasAnyRole(ADMIN_ROLES)
-                        .requestMatchers(HttpMethod.PUT, "/api/news/**").hasAnyRole(ADMIN_ROLES)
-                        .requestMatchers(HttpMethod.DELETE, "/api/news/**").hasAnyRole(ADMIN_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/api/news").hasAnyRole(NEWS_MANAGEMENT_ROLES)
+                        .requestMatchers(HttpMethod.PUT, "/api/news/**").hasAnyRole(NEWS_MANAGEMENT_ROLES)
+                        .requestMatchers(HttpMethod.DELETE, "/api/news/**").hasAnyRole(NEWS_MANAGEMENT_ROLES)
 
                         // ==========================
                         // SWAGGER
