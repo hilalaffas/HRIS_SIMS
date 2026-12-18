@@ -21,6 +21,7 @@ public interface LeaveRepository extends JpaRepository<LeaveRequest, Long> {
 
     List<LeaveRequest> findByEmployee_EmployeeId(Long employeeId);
     List<LeaveRequest> findByStatus_StatusId(Long statusId);
+    List<LeaveRequest> findByStatus_StatusNameIgnoreCase(String statusName);
     List<LeaveRequest> findByLeaveType_LeaveTypeId(Long leaveTypeId);
 
     // [BARU] Performa: semua cuti APPROVED beserta status & jenis cuti dalam SATU query.

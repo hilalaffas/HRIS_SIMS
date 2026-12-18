@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
@@ -103,8 +104,37 @@ public class LeaveService {
                 .orElseThrow(() -> new RuntimeException("Cuti tidak ditemukan"));
     }
 
+    @Transactional
     public List<LeaveRequest> getCutiByKaryawan(Long employeeId) {
-        return cutiRepository.findByEmployee_EmployeeId(employeeId);
+        List<LeaveRequest> requests = cutiRepository.findByEmployee_EmployeeId(employeeId);
+        expireOverduePendingLeaves(requests, LocalDate.now(ZoneId.of("Asia/Jakarta")));
+        return requests;
+    }
+
+    // Menutup pengajuan yang belum disetujui saat seluruh tanggal cutinya sudah lewat.
+    // Jadwal harian menangani semua karyawan; pemanggilan dari riwayat memastikan status
+    // langsung diperbarui saat pemohon membuka halaman, tanpa menunggu jadwal berikutnya.
+    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Jakarta")
+    @Transactional
+    public void rejectOverduePendingLeaves() {
+        expireOverduePendingLeaves(
+                cutiRepository.findByStatus_StatusNameIgnoreCase(ACTION_PENDING),
+                LocalDate.now(ZoneId.of("Asia/Jakarta")));
+    }
+
+    private void expireOverduePendingLeaves(List<LeaveRequest> requests, LocalDate today) {
+        boolean changed = false;
+        for (LeaveRequest cuti : requests) {
+            if (cuti.getStatus() != null
+                    && ACTION_PENDING.equalsIgnoreCase(cuti.getStatus().getStatusName())
+                    && !Boolean.TRUE.equals(cuti.getImportedHistory())
+                    && isLeavePeriodExpired(cuti, today)) {
+                cuti.setStatus(getStatus(ACTION_REJECTED));
+                cuti.setReviewNote("Ditolak otomatis karena periode cuti telah berakhir sebelum disetujui.");
+                changed = true;
+            }
+        }
+        if (changed) cutiRepository.saveAll(requests);
     }
 
     // Endpoint detail cuti untuk si pemohon sendiri, LENGKAP dengan info
@@ -398,6 +428,15 @@ public class LeaveService {
         return false;
     }
 
+    // Cuti yang seluruh rentang tanggalnya sudah lewat tidak lagi perlu diproses.
+    private boolean isLeavePeriodExpired(LeaveRequest cuti) {
+        return isLeavePeriodExpired(cuti, LocalDate.now(ZoneId.of("Asia/Jakarta")));
+    }
+
+    private boolean isLeavePeriodExpired(LeaveRequest cuti, LocalDate today) {
+        return cuti.getEndDate() != null && cuti.getEndDate().isBefore(today);
+    }
+
     public List<LeaveApprovalResponse> getApprovalTasks(String username) {
         Employee approver = getCurrentApprover(username);
         // Tampilkan semua pengajuan pending yang ditugaskan kepada approver,
@@ -407,6 +446,7 @@ public class LeaveService {
                 .findByApproverEmployee_EmployeeIdAndAction(approver.getEmployeeId(), ACTION_PENDING).stream()
                 .map(LeaveRequestApproval::getLeaveRequest)
                 .filter(cuti -> ACTION_PENDING.equalsIgnoreCase(cuti.getStatus().getStatusName()))
+                .filter(cuti -> !isLeavePeriodExpired(cuti))
                 .filter(cuti -> hiddenAccountPolicy.canAccess(cuti.getEmployee(), username)) // [BARU] pengajuan akun tersembunyi tidak tampil
                 .distinct()
                 .toList();
@@ -434,6 +474,8 @@ public class LeaveService {
                 .map(LeaveRequestApproval::getLeaveRequest)
                 .distinct()
                 .filter(cuti -> hiddenAccountPolicy.canAccess(cuti.getEmployee(), username)) // [BARU]
+                .filter(cuti -> !ACTION_PENDING.equalsIgnoreCase(cuti.getStatus().getStatusName())
+                        || !isLeavePeriodExpired(cuti))
                 .filter(cuti -> status == null || status.isBlank()
                         || cuti.getStatus().getStatusName().equalsIgnoreCase(status))
                 .toList();
@@ -1084,6 +1126,10 @@ public class LeaveService {
 
         if (!ACTION_PENDING.equalsIgnoreCase(cuti.getStatus().getStatusName())) {
             throw new RuntimeException("Cuti ini sudah tidak dalam status pending");
+        }
+
+        if (isLeavePeriodExpired(cuti)) {
+            throw new RuntimeException("Periode cuti sudah lewat dan tidak dapat diproses lagi");
         }
 
         LeaveRequestApproval approval = approvalRepository
