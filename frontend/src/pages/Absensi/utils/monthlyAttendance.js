@@ -79,6 +79,14 @@ export function formatPeriodLabel(year, month) {
   return `${fmt(start)} - ${fmt(end)}`;
 }
 
+// [BARU] Versi ringkas tanpa tahun: "21 Des - 20 Jan". Dipakai catatan kecil di kartu Dashboard.
+// Label bulan tunggal (mis. "Jan 2027") MENYESATKAN karena periode tutup buku melewati dua bulan.
+export function formatPeriodShortLabel(year, month) {
+  const { start, end } = getPeriodRange(year, month);
+  const fmt = (date) => date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  return `${fmt(start)} - ${fmt(end)}`;
+}
+
 // [UBAH] Lama izin sakit dihitung dalam HARI KERJA: Sabtu & Minggu tidak dihitung.
 // Hari pengajuan dihitung hari ke-1 bila hari kerja; bila jatuh di akhir pekan,
 // hitungan mulai Senin berikutnya. Aturan sama dengan AttendanceService.getSickEndDate().

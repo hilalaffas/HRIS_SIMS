@@ -19,13 +19,12 @@ import {
   buildMonthlyRows,
   dateKey,
   formatPeriodLabel,
+  formatPeriodShortLabel, // [BARU]
   getCurrentPeriod,
   getSickRecordCovering,
   isRejectedSick,
   resolveSickTodayStatus,
 } from '../../Absensi/utils/monthlyAttendance';
-
-const MONTH_FORMAT = { month: 'short', year: 'numeric' };
 
 const INITIAL_STATE = {
   isLoading: true,
@@ -90,14 +89,13 @@ async function loadSummary() {
     const now = wall;
     const records = (history || []).map(toDisplayRecord);
     const rows = buildMonthlyRows(records, year, month, now, scheduleData?.schedules || [], scheduleData?.divisionType || 'REGULAR', undefined, scheduleData?.regularSchedule || null); // [UBAH] jam kerja Regular -> hitungan terlambat benar
-    const periodEnd = new Date(year, month, 1);
 
     return {
       isLoading: false,
       hasError: false,
       records, scheduleData,
       ...summarizeRows(rows),
-      periodShort: periodEnd.toLocaleDateString('id-ID', MONTH_FORMAT),
+      periodShort: formatPeriodShortLabel(year, month), // [UBAH] sebelumnya nama bulan AKHIR periode ("Jan 2027")
       periodRange: formatPeriodLabel(year, month),
       ...resolveTodayStatus(records, dateKey(now), scheduleData),
       division: profile?.divisi && profile.divisi !== '-' ? profile.divisi : '',
