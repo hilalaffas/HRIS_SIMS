@@ -2,7 +2,7 @@
 //
 // [BARU] Halaman Laporan -- dibuka untuk HRD_ADMIN & SUPER_ADMIN (dijaga di routes/AppRoutes.jsx
 // dan di backend). Tab yang tampil mengikuti role (lihat getVisibleReportTabs di
-// config/laporanConfig.js): Laporan Absen (HRD_ADMIN saja) dan Ringkasan Cuti.
+// config/laporanConfig.js): Laporan Absen (HRD_ADMIN & SUPER_ADMIN) dan Ringkasan Cuti. // [UBAH] SUPER_ADMIN ditambahkan
 // [UBAH] Tab Histori Cuti dihapus; ekspor Excel format ledger pindah ke tab Ringkasan Cuti.
 // Tab baru: tambahkan ke config/laporanConfig.js (REPORT_TABS) lalu render panelnya di bawah.
 import React, { useMemo, useState } from 'react';
