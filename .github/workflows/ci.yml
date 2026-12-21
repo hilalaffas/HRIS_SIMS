@@ -59,6 +59,25 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
+      # [BARU] Simpan distribusi Maven hasil unduhan mvnw (~/.m2/wrapper) supaya run berikutnya
+      # tidak perlu mengunduh ulang dari repo.maven.apache.org. Kunci cache ikut versi Maven.
+      - name: Cache Maven wrapper distribution
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+      # [BARU] Unduhan Maven dari runner kadang gagal sesaat ("wget: Failed to fetch ...").
+      # Diulang sampai 4x; MVNW_VERBOSE membuat alasan gagalnya (kode HTTP) tampil di log.
+      - name: Siapkan Maven wrapper (dengan retry)
+        run: |
+          for attempt in 1 2 3 4; do
+            ./mvnw -B -ntp --version && exit 0
+            echo "Unduh Maven gagal (percobaan $attempt dari 4), coba lagi 20 detik..."
+            sleep 20
+          done
+          exit 1
+        env:
+          MVNW_VERBOSE: "true"
       # -DskipTests ada di Dockerfile; tes dijalankan di sini.
       - name: Build & test backend
         run: ./mvnw -B -ntp verify
